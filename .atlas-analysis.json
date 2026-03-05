@@ -1,0 +1,140 @@
+{
+  "projectType": "framework",
+  "projectName": "Lich 5",
+  "projectDescription": "A GTK3 scripting framework for Simutronic's text-based games DragonRealms and Gemstone IV",
+  "theme": "aspen",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/scripting-engine",
+              "concepts/xml-parsing",
+              "concepts/game-objects",
+              "concepts/settings-management"
+            ]
+          },
+          {
+            "group": "Script Development",
+            "pages": [
+              "scripts/writing-scripts",
+              "scripts/script-lifecycle",
+              "scripts/global-methods",
+              "scripts/hooks",
+              "scripts/threading"
+            ]
+          },
+          {
+            "group": "Game Modules",
+            "pages": [
+              "games/gemstone-iv",
+              "games/dragonrealms"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/configuration",
+              "advanced/front-ends",
+              "advanced/gtk-interface",
+              "advanced/updates"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core",
+            "pages": [
+              "api/script",
+              "api/xmldata",
+              "api/settings",
+              "api/vars"
+            ]
+          },
+          {
+            "group": "Game Objects",
+            "pages": [
+              "api/gameobj",
+              "api/spell",
+              "api/room"
+            ]
+          },
+          {
+            "group": "Gemstone IV",
+            "pages": [
+              "api/gemstone/spellranks",
+              "api/gemstone/effects",
+              "api/gemstone/society"
+            ]
+          },
+          {
+            "group": "DragonRealms",
+            "pages": [
+              "api/dragonrealms/experience",
+              "api/dragonrealms/skills"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/util/opts",
+              "api/util/buffer",
+              "api/util/hooks"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Ruby-based scripting engine for text-based games",
+    "XML stream parsing and game state tracking",
+    "GTK3 graphical interface support",
+    "Multi-frontend proxy architecture",
+    "Upstream and downstream hooks system",
+    "Game-specific modules for Gemstone IV and DragonRealms",
+    "Settings and variable management",
+    "Script lifecycle and threading support"
+  ],
+  "publicApiSurface": [
+    "Script.start",
+    "Script.current",
+    "start_script",
+    "stop_script",
+    "running?",
+    "XMLData",
+    "GameObj",
+    "Settings",
+    "Vars",
+    "Spell",
+    "before_dying",
+    "respond",
+    "echo",
+    "waitfor",
+    "matchwait",
+    "UpstreamHook",
+    "DownstreamHook",
+    "put",
+    "fput",
+    "CharSettings",
+    "GameSettings"
+  ]
+}
