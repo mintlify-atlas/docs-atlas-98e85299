@@ -1,0 +1,430 @@
+---
+title: 'Room'
+description: 'Room tracking and navigation information for the current location'
+icon: 'door-open'
+---
+
+## Overview
+
+The `Room` class (aliased as `Map`) provides access to current room information, room database lookups, and navigation data. It tracks your location and provides methods to query room properties, find paths between rooms, and access the map database.
+
+Room information includes:
+- Room ID and unique identifier (UID)
+- Title and description
+- Available exits (paths)
+- Location name
+- Climate and terrain
+- Navigation data (wayto/timeto)
+- Room tags and classifications
+
+## Quick Start
+
+```ruby
+# Get current room
+room = Room.current
+echo "Current room: #{room.title[0]}"
+echo "Room ID: #{room.id}"
+echo "Exits: #{room.paths.join(', ')}"
+
+# Look up room by ID
+room = Room[12345]
+
+# Look up by UID
+room = Room['u123456']
+
+# Find room by title
+room = Room['Town Square']
+```
+
+## Room Attributes
+
+<ParamField path="id" type="Integer" readonly>
+  Internal map database room ID
+</ParamField>
+
+<ParamField path="uid" type="Array<Integer>" readonly>
+  Unique identifiers from the game (may have multiple values for multi-UID rooms)
+</ParamField>
+
+<ParamField path="title" type="Array<String>" readonly>
+  Room titles (array to handle multiple titles for the same room)
+</ParamField>
+
+<ParamField path="description" type="Array<String>" readonly>
+  Room descriptions (array to handle variations)
+</ParamField>
+
+<ParamField path="paths" type="Array<String>" readonly>
+  Available exits (e.g. ["north", "south", "east", "west", "gate"])
+</ParamField>
+
+<ParamField path="location" type="String">
+  Named location (e.g. "Wehnimer's Landing", "River's Rest")
+</ParamField>
+
+<ParamField path="climate" type="String">
+  Climate classification (e.g. "temperate", "cold")
+</ParamField>
+
+<ParamField path="terrain" type="String">
+  Terrain type (e.g. "town", "forest", "mountain")
+</ParamField>
+
+<ParamField path="wayto" type="Hash">
+  Hash mapping destination room IDs to movement commands
+</ParamField>
+
+<ParamField path="timeto" type="Hash">
+  Hash mapping destination room IDs to travel time estimates
+</ParamField>
+
+<ParamField path="tags" type="Array<String>">
+  Classification tags (e.g. ["bank", "shop", "node", "danger"])
+</ParamField>
+
+## Class Methods - Current Room
+
+### Room.current
+
+Returns the current room object.
+
+```ruby
+room = Room.current
+
+if room
+  echo "You are in: #{room.title[0]}"
+  echo "Room ID: #{room.id}"
+  echo "UID: #{room.uid.join(', ')}"
+  echo "Exits: #{room.paths.join(', ')}"
+else
+  echo "Current room not found in map database"
+end
+```
+
+<ResponseField name="return" type="Room">
+  Current room object, or nil if not found
+</ResponseField>
+
+### Room.previous
+
+Returns the previous room you were in.
+
+```ruby
+prev = Room.previous
+
+if prev
+  echo "You came from: #{prev.title[0]}"
+end
+```
+
+<ResponseField name="return" type="Room">
+  Previous room object, or nil
+</ResponseField>
+
+### Room.current_or_new
+
+Returns the current room, or creates a temporary new one if not in database.
+
+```ruby
+room = Room.current_or_new
+echo "Current location: #{room.title[0]}"
+```
+
+<ResponseField name="return" type="Room">
+  Current room object (always returns a room)
+</ResponseField>
+
+## Class Methods - Lookup
+
+### Room[val]
+
+Looks up a room by ID, UID, title, or description.
+
+<ParamField path="val" type="Integer | String" required>
+  Room ID (Integer), UID string ("u12345"), or search string
+</ParamField>
+
+```ruby
+# By room ID
+room = Room[12345]
+
+# By UID
+room = Room['u123456']
+
+# By title
+room = Room['Town Square']
+
+# By description fragment
+room = Room['stone archway']
+```
+
+<ResponseField name="return" type="Room">
+  Room object, or nil if not found
+</ResponseField>
+
+### Room.list
+
+Returns all rooms in the map database.
+
+```ruby
+echo "Total rooms: #{Room.list.compact.size}"
+
+# Find all banks
+banks = Room.list.select { |r| r && r.tags.include?('bank') }
+banks.each { |room| echo "Bank: #{room.title[0]}" }
+```
+
+<ResponseField name="return" type="Array<Room>">
+  Array of all Room objects
+</ResponseField>
+
+## Class Methods - Special Lookups
+
+### Room.tags
+
+Returns all unique tags used in the map database.
+
+```ruby
+Room.tags.each do |tag|
+  echo "Tag: #{tag}"
+end
+```
+
+<ResponseField name="return" type="Array<String>">
+  Array of all unique room tags
+</ResponseField>
+
+### Room.locations
+
+Returns all unique location names.
+
+```ruby
+Room.locations.each do |loc|
+  echo "Location: #{loc}"
+end
+```
+
+<ResponseField name="return" type="Array<String>">
+  Array of all location names
+</ResponseField>
+
+### Room.get_location
+
+Uses the in-game LOCATION command to get your approximate coordinates.
+
+```ruby
+loc = Room.get_location
+if loc
+  echo "You are near: #{loc}"
+else
+  echo "Unable to determine location"
+end
+```
+
+<ResponseField name="return" type="String | false">
+  Location string from the game, false if unable to determine, or nil if no script context
+</ResponseField>
+
+## Instance Methods
+
+### to_s
+
+Returns a formatted string representation of the room.
+
+```ruby
+room = Room.current
+echo room.to_s
+# Output:
+# #12345 (u123456):
+# Town Square (Wehnimer's Landing)
+# You are standing in the town square...
+# north, south, east, west
+```
+
+<ResponseField name="return" type="String">
+  Formatted room information
+</ResponseField>
+
+## Working with Navigation
+
+### wayto
+
+The `wayto` hash maps destination room IDs to the commands needed to get there.
+
+```ruby
+room = Room.current
+
+room.wayto.each do |dest_id, command|
+  dest = Room[dest_id]
+  echo "To #{dest.title[0]}: #{command}"
+end
+```
+
+```ruby
+# Check if you can move to a specific room
+dest_id = 12346
+if room.wayto[dest_id]
+  fput room.wayto[dest_id]
+else
+  echo "No direct path to room #{dest_id}"
+end
+```
+
+### timeto
+
+The `timeto` hash maps destination room IDs to estimated travel time (or Proc objects for complex calculations).
+
+```ruby
+room = Room.current
+
+room.timeto.each do |dest_id, time|
+  dest = Room[dest_id]
+  
+  if time.is_a?(Proc)
+    echo "To #{dest.title[0]}: calculated time"
+  else
+    echo "To #{dest.title[0]}: #{time} seconds"
+  end
+end
+```
+
+## Working with Tags
+
+### Finding tagged rooms
+
+Tags classify rooms by type and features.
+
+```ruby
+# Find all shops
+shops = Room.list.select { |r| r && r.tags.include?('shop') }
+shops.each { |shop| echo "Shop: #{shop.title[0]} (#{shop.id})" }
+
+# Find all banks
+banks = Room.list.select { |r| r && r.tags.include?('bank') }
+
+# Find nodes (mana regeneration spots)
+nodes = Room.list.select { |r| r && r.tags.include?('node') }
+
+# Find dangerous areas
+danger = Room.list.select { |r| r && r.tags.include?('danger') }
+```
+
+### Checking current room tags
+
+```ruby
+room = Room.current
+
+if room.tags.include?('bank')
+  echo "You're in a bank"
+end
+
+if room.tags.include?('town')
+  echo "You're in town (safe area)"
+end
+
+if room.tags.include?('shop')
+  echo "You're in a shop"
+end
+```
+
+## Examples
+
+### Display current location info
+
+```ruby
+room = Room.current
+
+if room
+  echo "==== Current Location ===="
+  echo "Title: #{room.title[0]}"
+  echo "ID: #{room.id}"
+  echo "UID: #{room.uid.join(', ')}"
+  echo "Location: #{room.location}"
+  echo "Exits: #{room.paths.join(', ')}"
+  echo "Tags: #{room.tags.join(', ')}" if room.tags.any?
+else
+  echo "Current room not mapped"
+end
+```
+
+### Find nearest bank
+
+```ruby
+current = Room.current
+if current
+  banks = Room.list.select { |r| r && r.tags.include?('bank') }
+  
+  if banks.any?
+    # Simple proximity check by room ID difference
+    nearest = banks.min_by { |bank| (bank.id - current.id).abs }
+    echo "Nearest bank: #{nearest.title[0]} (Room #{nearest.id})"
+  else
+    echo "No banks found in map"
+  end
+end
+```
+
+### List available exits with descriptions
+
+```ruby
+room = Room.current
+
+if room
+  echo "Available exits from #{room.title[0]}:"
+  
+  room.wayto.each do |dest_id, command|
+    dest = Room[dest_id]
+    if dest
+      echo "  #{command.ljust(15)} -> #{dest.title[0]}"
+    else
+      echo "  #{command.ljust(15)} -> Unknown room"
+    end
+  end
+end
+```
+
+### Check if in a safe area
+
+```ruby
+room = Room.current
+
+if room
+  safe_tags = ['town', 'bank', 'shop', 'inn']
+  is_safe = room.tags.any? { |tag| safe_tags.include?(tag) }
+  
+  if is_safe
+    echo "You are in a safe area"
+  else
+    echo "You are in the wilderness - be careful!"
+  end
+end
+```
+
+### Track room changes
+
+```ruby
+last_room_id = nil
+
+loop do
+  current = Room.current
+  
+  if current && current.id != last_room_id
+    prev = Room.previous
+    
+    echo "\nEntered: #{current.title[0]} (#{current.id})"
+    echo "From: #{prev.title[0]}" if prev
+    
+    last_room_id = current.id
+  end
+  
+  sleep 0.1
+end
+```
+
+## Notes
+
+- Room data must be loaded from the map database before use
+- `Room.current` may return nil if the current room is not in the database
+- Multi-UID rooms have arrays for uid, title, and description to handle variations
+- The wayto hash may contain strings (simple commands) or Proc objects (complex movement)
+- Map data is game-specific - GemStone IV uses different structures than DragonRealms

@@ -1,0 +1,568 @@
+---
+title: 'Spell'
+description: 'Spell tracking, casting, and management for game spells and effects'
+icon: 'wand-magic-sparkles'
+---
+
+## Overview
+
+The `Spell` class manages spell information, tracking, and casting in Lich. It provides methods to query spell data, check active spells, cast spells with proper preparation and stance management, and track spell durations.
+
+Spells are loaded from `effect-list.xml` and include information about:
+- Mana, spirit, and stamina costs
+- Spell durations and formulas
+- Active spell tracking with timers
+- Type classification (attack, defense, utility)
+- Availability (self-cast, group, all)
+
+## Quick Start
+
+```ruby
+# Look up a spell by number or name
+spell = Spell[101]  # Spirit Warding I
+spell = Spell['Spirit Warding']
+
+# Cast a spell
+Spell[101].cast
+
+# Check if a spell is active
+if Spell[101].active?
+  echo "Spirit Warding is up"
+end
+
+# Get all active spells
+Spell.active.each do |spell|
+  echo "#{spell.name}: #{spell.timeleft.round(1)} minutes left"
+end
+```
+
+## Instance Attributes
+
+<ParamField path="num" type="Integer" readonly>
+  Spell number (e.g. 101, 202, 1711)
+</ParamField>
+
+<ParamField path="name" type="String" readonly>
+  Spell name (e.g. "Spirit Warding I", "Major Sanctuary")
+</ParamField>
+
+<ParamField path="type" type="String" readonly>
+  Spell type: "attack", "defense", "utility", etc.
+</ParamField>
+
+<ParamField path="circle" type="String" readonly>
+  Spell circle number as string ("1" for Minor Spirit, "2" for Major Spirit, etc.)
+</ParamField>
+
+<ParamField path="active" type="Boolean" readonly>
+  Whether the spell is currently active on you
+</ParamField>
+
+<ParamField path="availability" type="String" readonly>
+  Who can receive the spell: "self-cast", "group", or "all"
+</ParamField>
+
+<ParamField path="stance" type="Boolean">
+  Whether this spell requires offensive stance to cast
+</ParamField>
+
+<ParamField path="channel" type="Boolean">
+  Whether this spell uses CHANNEL instead of CAST
+</ParamField>
+
+## Class Methods - Lookup
+
+### Spell[val]
+
+Looks up a spell by number, name, or pattern.
+
+<ParamField path="val" type="Integer | String | Regexp" required>
+  Spell number, name, or pattern to match
+</ParamField>
+
+```ruby
+# By number
+spell = Spell[101]
+
+# By exact name
+spell = Spell['Spirit Warding I']
+
+# By partial name
+spell = Spell['Spirit Warding']
+
+# By pattern in messages
+spell = Spell[/warding/i]
+```
+
+<ResponseField name="return" type="Spell">
+  Spell object, or nil if not found
+</ResponseField>
+
+### Spell.list
+
+Returns all loaded spells.
+
+```ruby
+Spell.list.each do |spell|
+  echo "#{spell.num}: #{spell.name}"
+end
+```
+
+<ResponseField name="return" type="Array<Spell>">
+  Array of all Spell objects
+</ResponseField>
+
+### Spell.active
+
+Returns all currently active spells.
+
+```ruby
+Spell.active.each do |spell|
+  mins = spell.timeleft.round(1)
+  echo "#{spell.name}: #{mins}m remaining"
+end
+```
+
+<ResponseField name="return" type="Array<Spell>">
+  Array of active Spell objects
+</ResponseField>
+
+### Spell.active?(val)
+
+Checks if a specific spell is active.
+
+<ParamField path="val" type="Integer | String" required>
+  Spell number or name
+</ParamField>
+
+```ruby
+if Spell.active?(101)
+  echo "Spirit Warding I is active"
+end
+
+if Spell.active?('Major Sanctuary')
+  echo "In sanctuary"
+end
+```
+
+<ResponseField name="return" type="Boolean">
+  True if the spell is active
+</ResponseField>
+
+## Instance Methods - Information
+
+### active?
+
+Checks if this spell is currently active.
+
+```ruby
+spell = Spell[101]
+if spell.active?
+  echo "#{spell.name} is up"
+end
+```
+
+<ResponseField name="return" type="Boolean">
+  True if spell is active with time remaining
+</ResponseField>
+
+### known?
+
+Checks if you know this spell (have trained enough ranks).
+
+```ruby
+spell = Spell[120]
+if spell.known?
+  echo "You know #{spell.name}"
+else
+  echo "You don't know this spell yet"
+end
+```
+
+<ResponseField name="return" type="Boolean">
+  True if you have the ranks to cast this spell
+</ResponseField>
+
+### available?(options = {})
+
+Checks if the spell is available to cast on the target.
+
+<ParamField path="options" type="Hash">
+  Optional hash with :target and :caster keys
+</ParamField>
+
+```ruby
+# Can you cast on yourself?
+if spell.available?
+  spell.cast
+end
+
+# Can you cast on someone else?
+if spell.available?(target: 'Player')
+  spell.cast('Player')
+end
+```
+
+<ResponseField name="return" type="Boolean">
+  True if spell can be cast with given parameters
+</ResponseField>
+
+### timeleft
+
+Returns remaining duration in minutes.
+
+```ruby
+spell = Spell[101]
+mins = spell.timeleft
+echo "#{mins.round(1)} minutes remaining"
+```
+
+<ResponseField name="return" type="Float">
+  Minutes remaining, or 0.0 if not active
+</ResponseField>
+
+### secsleft
+
+Returns remaining duration in seconds.
+
+```ruby
+secs = Spell[101].secsleft
+echo "#{secs.round} seconds remaining"
+```
+
+<ResponseField name="return" type="Float">
+  Seconds remaining
+</ResponseField>
+
+### circle_name
+
+Returns the name of the spell circle.
+
+```ruby
+spell = Spell[101]
+echo spell.circle_name  # => "Minor Spirit"
+```
+
+<ResponseField name="return" type="String">
+  Name of the spell circle
+</ResponseField>
+
+## Instance Methods - Costs
+
+### mana_cost(options = {})
+
+Calculates the mana cost for casting this spell.
+
+<ParamField path="options" type="Hash">
+  Options including :target, :caster, :multicast
+</ParamField>
+
+```ruby
+spell = Spell[430]
+cost = spell.mana_cost
+echo "Mana cost: #{cost}"
+
+# With multicast
+cost = spell.mana_cost(multicast: 3)
+echo "Multicast x3 cost: #{cost}"
+```
+
+<ResponseField name="return" type="Integer">
+  Mana cost in points
+</ResponseField>
+
+### spirit_cost(options = {})
+
+Calculates the spirit cost (for Paladin spells).
+
+```ruby
+cost = Spell[1611].spirit_cost
+echo "Spirit cost: #{cost}"
+```
+
+<ResponseField name="return" type="Integer">
+  Spirit cost in points
+</ResponseField>
+
+### stamina_cost(options = {})
+
+Calculates the stamina cost (for Monk spells with Mental Acuity).
+
+```ruby
+cost = Spell[1209].stamina_cost
+echo "Stamina cost: #{cost}"
+```
+
+<ResponseField name="return" type="Integer">
+  Stamina cost in points
+</ResponseField>
+
+### affordable?(options = {})
+
+Checks if you have enough resources to cast this spell.
+
+```ruby
+spell = Spell[430]
+if spell.affordable?
+  spell.cast('target')
+else
+  echo "Not enough mana"
+end
+```
+
+<ResponseField name="return" type="Boolean">
+  True if you can afford to cast the spell
+</ResponseField>
+
+## Instance Methods - Casting
+
+### cast(target = nil, results_of_interest = nil, arg_options = nil, force_stance: nil)
+
+Casts the spell with automatic preparation, stance management, and error handling.
+
+<ParamField path="target" type="String | GameObj | Integer">
+  Target for the spell (GameObj, ID, or name). Use "target" for current target.
+</ParamField>
+
+<ParamField path="results_of_interest" type="Regexp">
+  Additional patterns to watch for in results
+</ParamField>
+
+<ParamField path="arg_options" type="String">
+  Additional casting options (e.g. "at door", "channel", "evoke")
+</ParamField>
+
+<ParamField path="force_stance" type="Boolean">
+  Override stance behavior (true = force offensive, false = never change)
+</ParamField>
+
+```ruby
+# Simple cast
+Spell[101].cast
+
+# Cast at target
+Spell[410].cast('target')
+
+# Cast at specific NPC
+goblin = GameObj['goblin']
+Spell[410].cast(goblin)
+
+# Cast with options
+Spell[405].cast('target', nil, 'evoke')
+
+# Channel instead of cast
+Spell[1700].cast(nil, nil, 'channel')
+```
+
+<ResponseField name="return" type="String | Boolean">
+  Result text from the cast, or false on failure
+</ResponseField>
+
+### force_cast(target = nil, arg_options = nil, results_of_interest = nil, force_stance: nil)
+
+Forces CAST command (never uses INCANT).
+
+```ruby
+Spell[101].force_cast
+```
+
+### force_channel(target = nil, arg_options = nil, results_of_interest = nil, force_stance: nil)
+
+Forces CHANNEL command.
+
+```ruby
+Spell[1700].force_channel
+```
+
+### force_evoke(target = nil, arg_options = nil, results_of_interest = nil, force_stance: nil)
+
+Forces EVOKE command.
+
+```ruby
+Spell[405].force_evoke('target')
+```
+
+### force_incant(arg_options = nil, results_of_interest = nil, force_stance: nil)
+
+Forces INCANT command.
+
+```ruby
+Spell[901].force_incant
+```
+
+## Instance Methods - Duration Management
+
+### putup(options = {})
+
+Manually activates the spell with calculated duration.
+
+<ParamField path="options" type="Hash">
+  Options for duration calculation
+</ParamField>
+
+```ruby
+# Activate spell with standard duration
+Spell[101].putup
+
+# With caster/target options
+Spell[120].putup(caster: 'Healer', target: 'self')
+```
+
+### putdown
+
+Manually deactivates the spell and sets timeleft to 0.
+
+```ruby
+Spell[101].putdown
+```
+
+### stackable?(options = {})
+
+Checks if the spell duration stacks when recast.
+
+```ruby
+if Spell[101].stackable?
+  echo "Can stack this spell"
+end
+```
+
+<ResponseField name="return" type="Boolean">
+  True if spell stacks
+</ResponseField>
+
+### refreshable?(options = {})
+
+Checks if the spell duration refreshes when recast.
+
+```ruby
+if Spell[120].refreshable?
+  echo "Can refresh this spell"
+end
+```
+
+<ResponseField name="return" type="Boolean">
+  True if spell refreshes
+</ResponseField>
+
+## Class Methods - Utilities
+
+### Spell.load(filename = nil)
+
+Loads spell data from XML file.
+
+<ParamField path="filename" type="String">
+  Path to effect-list.xml (defaults to DATA_DIR)
+</ParamField>
+
+```ruby
+# Load from default location
+Spell.load
+
+# Load from custom file
+Spell.load('/path/to/custom-effects.xml')
+```
+
+<ResponseField name="return" type="Boolean">
+  True on success, false on failure
+</ResponseField>
+
+### Spell.lock_cast / Spell.unlock_cast
+
+Acquires/releases the casting lock to prevent interference between scripts.
+
+```ruby
+Spell.lock_cast
+begin
+  Spell[101].cast
+  Spell[102].cast
+ensure
+  Spell.unlock_cast
+end
+```
+
+### Spell.after_stance
+
+Gets or sets the stance to return to after casting.
+
+```ruby
+# Set default return stance
+Spell.after_stance = 'guarded'
+
+# Check current setting
+echo Spell.after_stance
+```
+
+## Examples
+
+### Check and refresh buffs
+
+```ruby
+buffs = [101, 102, 103, 120]  # Spirit Warding I-II, Spirit Defense, Lesser Shroud
+
+buffs.each do |num|
+  spell = Spell[num]
+  
+  if spell.known?
+    if !spell.active? || spell.timeleft < 5
+      if spell.affordable?
+        spell.cast
+        waitcastrt?
+      end
+    end
+  end
+end
+```
+
+### Cast attack spell on targets
+
+```ruby
+attack_spell = Spell[410]  # Elemental Wave
+
+if attack_spell.known? && attack_spell.affordable?
+  GameObj.targets.each do |target|
+    next if target.status == 'dead'
+    
+    attack_spell.cast(target)
+    waitcastrt?
+    waitrt?
+  end
+end
+```
+
+### Monitor active spells
+
+```ruby
+loop do
+  echo "\n=== Active Spells ==="
+  
+  Spell.active.sort_by(&:num).each do |spell|
+    mins = spell.timeleft.round(1)
+    
+    if mins < 5
+      echo "#{spell.name}: #{mins}m (LOW)"
+    else
+      echo "#{spell.name}: #{mins}m"
+    end
+  end
+  
+  sleep 30
+end
+```
+
+### Group casting with cost checks
+
+```ruby
+group_spells = [120, 140, 219]  # Lesser Shroud, Wall of Force, Spell Shield
+
+group_spells.each do |num|
+  spell = Spell[num]
+  
+  next unless spell.known?
+  next unless spell.available?(target: 'Groupmate')
+  next unless spell.affordable?
+  
+  spell.cast('Groupmate')
+  waitcastrt?
+  waitrt?
+end
+```

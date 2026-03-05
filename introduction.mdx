@@ -1,0 +1,117 @@
+---
+title: Introduction to Lich 5
+description: Learn about Lich 5, the powerful scripting framework for text-based games
+---
+
+## What is Lich 5?
+
+Lich 5 is an open source scripting engine for Simutronics' text-based games **DragonRealms** and **Gemstone IV**. It allows you to write and run scripts in the Ruby language to automate gameplay, enhance your gaming experience, and extend your front-end's functionality.
+
+<Note>
+Lich 5 is a GTK3 variant that replaces existing versions of Lich, built on modern technologies for better performance and maintainability.
+</Note>
+
+## How Lich Works
+
+Lich operates as a **proxy server** between your game front-end and the game server:
+
+```
+Game Server ↔ Lich (Proxy + Scripts) ↔ Your Front-End
+```
+
+This proxy architecture allows Lich to:
+- Intercept and parse game data in real-time
+- Execute Ruby scripts that interact with the game
+- Modify or enhance the data stream to your front-end
+- Provide a rich API for script development
+
+<Info>
+Lich is **not a complete front-end** itself — it enhances your existing front-end (like StormFront, Wizard, Avalon, or Wrayth) by adding scripting capabilities.
+</Info>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Ruby Scripting" icon="code">
+    Write powerful automation scripts using the full Ruby language with access to Lich's extensive API
+  </Card>
+  
+  <Card title="Real-time XML Parsing" icon="code-branch">
+    Parse game data streams automatically with built-in XML parsing and game state tracking
+  </Card>
+  
+  <Card title="Multi-threaded" icon="layer-group">
+    Run multiple scripts simultaneously with proper thread management and communication
+  </Card>
+  
+  <Card title="Rich API" icon="book">
+    Access game objects, room data, character stats, inventory, and more through intuitive APIs
+  </Card>
+  
+  <Card title="Cross-platform" icon="desktop">
+    Runs on Windows, macOS, and Linux with GTK3 support
+  </Card>
+  
+  <Card title="Auto-updates" icon="cloud-arrow-down">
+    Built-in update system keeps Lich and your scripts current
+  </Card>
+</CardGroup>
+
+## History
+
+Lich has a rich community-driven history:
+
+- **Originally created by Shaelun** — Developed from concept through version 3.57
+- **Maintained by Tillmen** — Starting with version 3.58 through version 4
+- **Community-maintained** — Since version 5, Lich is developed and maintained by the **Elanthia-Online** community team
+
+<Tip>
+The community-driven development model means you can contribute improvements, report bugs, and request features on [GitHub](https://github.com/elanthia-online/lich-5).
+</Tip>
+
+## Current Version
+
+Lich 5 is currently at version **5.14.2** (as of February 2026), with ongoing active development and regular updates.
+
+## Use Cases
+
+Common uses for Lich include:
+
+- **Automation** — Automate repetitive tasks like training, hunting, or crafting
+- **Information display** — Track experience, wounds, spell effects, and game state
+- **Navigation** — Automated movement with built-in map databases
+- **Inventory management** — Track and organize your character's possessions
+- **Combat assistance** — Combat macros and tactical automation
+- **Social features** — Chat integration and communication tools
+
+## Community Resources
+
+<CardGroup cols={2}>
+  <Card title="DragonRealms Wiki" icon="book" href="https://github.com/elanthia-online/lich-5/wiki/Documentation-for-Installing-and-Upgrading-Lich">
+    Installation and usage instructions for DragonRealms players
+  </Card>
+  
+  <Card title="Gemstone IV Wiki" icon="book" href="https://gswiki.play.net/Lich:Software/Installation">
+    Installation and usage instructions for Gemstone IV players
+  </Card>
+  
+  <Card title="GitHub Repository" icon="github" href="https://github.com/elanthia-online/lich-5">
+    Source code, issues, and contributions
+  </Card>
+  
+  <Card title="Discord Community" icon="discord">
+    Join the community for support and script sharing
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Get Lich 5 installed on your system
+  </Card>
+  
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Write and run your first script
+  </Card>
+</CardGroup>

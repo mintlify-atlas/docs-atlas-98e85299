@@ -1,0 +1,415 @@
+---
+title: 'XMLData'
+description: 'Real-time game state data parsed from XML stream'
+---
+
+## Overview
+
+The `XMLData` class parses the game's XML stream and provides real-time access to character status, room information, inventory, and other game state data. All properties are automatically updated as the game sends new information.
+
+<Note>
+XMLData is a singleton - access properties directly via `XMLData.property_name`
+</Note>
+
+## Character Status
+
+### Health & Spirit
+
+<ResponseField name="health" type="integer">
+  Current health points
+</ResponseField>
+
+<ResponseField name="max_health" type="integer">
+  Maximum health points
+</ResponseField>
+
+<ResponseField name="spirit" type="integer">
+  Current spirit points
+</ResponseField>
+
+<ResponseField name="max_spirit" type="integer">
+  Maximum spirit points
+</ResponseField>
+
+<ResponseField name="last_spirit" type="integer">
+  Spirit value before last change (useful for death detection)
+</ResponseField>
+
+```ruby
+# Wait until health is restored
+wait_until { XMLData.health == XMLData.max_health }
+
+# Check if dead
+if XMLData.spirit == 0 || XMLData.last_spirit == 0
+  echo 'Dead!'
+end
+```
+
+### Mana & Stamina
+
+<ResponseField name="mana" type="integer">
+  Current mana points
+</ResponseField>
+
+<ResponseField name="max_mana" type="integer">
+  Maximum mana points
+</ResponseField>
+
+<ResponseField name="stamina" type="integer">
+  Current stamina points
+</ResponseField>
+
+<ResponseField name="max_stamina" type="integer">
+  Maximum stamina points
+</ResponseField>
+
+```ruby
+# Wait for mana to regenerate
+wait_while { XMLData.mana < 50 }
+
+# Check stamina before running
+if XMLData.stamina > 20
+  fput 'run north'
+end
+```
+
+### Concentration (DragonRealms)
+
+<ResponseField name="concentration" type="integer">
+  Current concentration points (DR only)
+</ResponseField>
+
+<ResponseField name="max_concentration" type="integer">
+  Maximum concentration points (DR only)
+</ResponseField>
+
+## Character Info
+
+<ResponseField name="name" type="string">
+  Character name
+</ResponseField>
+
+<ResponseField name="game" type="string">
+  Game identifier: 'GSIV', 'GSPlat', 'DR', 'DRT', 'DRF'
+</ResponseField>
+
+<ResponseField name="player_id" type="string">
+  Unique player ID
+</ResponseField>
+
+<ResponseField name="level" type="integer">
+  Character level
+</ResponseField>
+
+<ResponseField name="next_level_text" type="string">
+  Experience text (e.g., "10% remaining")
+</ResponseField>
+
+<ResponseField name="next_level_value" type="integer">
+  Experience percentage (0-100)
+</ResponseField>
+
+```ruby
+echo "Playing #{XMLData.name} in #{XMLData.game}"
+echo "Level #{XMLData.level} - #{XMLData.next_level_text}"
+```
+
+## Stance & Mind
+
+<ResponseField name="stance_text" type="string">
+  Current stance name (e.g., "offensive", "guarded")
+</ResponseField>
+
+<ResponseField name="stance_value" type="integer">
+  Numeric stance value (0-100)
+</ResponseField>
+
+<ResponseField name="mind_text" type="string">
+  Mind state text (e.g., "clear", "muddled")
+</ResponseField>
+
+<ResponseField name="mind_value" type="integer">
+  Numeric mind value (0-100)
+</ResponseField>
+
+```ruby
+# Change to defensive stance
+fput 'stance defensive' unless XMLData.stance_text == 'defensive'
+
+# Wait for clear mind
+wait_until { XMLData.mind_text == 'clear' }
+```
+
+## Encumbrance
+
+<ResponseField name="encumbrance_text" type="string">
+  Short encumbrance text (e.g., "light", "heavy")
+</ResponseField>
+
+<ResponseField name="encumbrance_full_text" type="string">
+  Full encumbrance description
+</ResponseField>
+
+<ResponseField name="encumbrance_value" type="integer">
+  Numeric encumbrance value (0-100)
+</ResponseField>
+
+```ruby
+if XMLData.encumbrance_value > 50
+  echo 'Too heavy! Dropping items...'
+end
+```
+
+## Room Information
+
+<ResponseField name="room_title" type="string">
+  Current room title including brackets: "[Room Name]"
+</ResponseField>
+
+<ResponseField name="room_description" type="string">
+  Room description text
+</ResponseField>
+
+<ResponseField name="room_exits" type="array">
+  Array of exit strings (e.g., ['north', 'south', 'gate'])
+</ResponseField>
+
+<ResponseField name="room_exits_string" type="string">
+  Formatted exit string from game
+</ResponseField>
+
+<ResponseField name="room_count" type="integer">
+  Increments each time you move to a new room
+</ResponseField>
+
+<ResponseField name="room_id" type="integer">
+  Unique room identifier (when available)
+</ResponseField>
+
+```ruby
+# Wait for movement
+start_count = XMLData.room_count
+fput 'go gate'
+wait_until { XMLData.room_count > start_count }
+
+echo "Arrived at: #{XMLData.room_title}"
+echo "Exits: #{XMLData.room_exits.join(', ')}"
+```
+
+## Time & Roundtime
+
+<ResponseField name="server_time" type="integer">
+  Current server time (Unix timestamp)
+</ResponseField>
+
+<ResponseField name="server_time_offset" type="float">
+  Offset between local and server time
+</ResponseField>
+
+<ResponseField name="roundtime_end" type="integer">
+  Server time when roundtime ends
+</ResponseField>
+
+<ResponseField name="cast_roundtime_end" type="integer">
+  Server time when cast roundtime ends
+</ResponseField>
+
+<ResponseField name="last_pulse" type="integer">
+  Last mana pulse time (Unix timestamp)
+</ResponseField>
+
+```ruby
+# Wait for roundtime to expire
+wait_while { XMLData.roundtime_end > XMLData.server_time }
+
+# Check time until next pulse
+time_since_pulse = Time.now.to_i - XMLData.last_pulse
+echo "#{60 - time_since_pulse} seconds until next pulse"
+```
+
+## Status Indicators
+
+<ResponseField name="indicator" type="hash">
+  Hash of status indicators (bleeding, stunned, etc.)
+  Values are 'y' or 'n'
+</ResponseField>
+
+<ResponseField name="prepared_spell" type="string">
+  Name of prepared spell, or "None"
+</ResponseField>
+
+```ruby
+# Check if stunned
+if XMLData.indicator['IconSTUNNED'] == 'y'
+  echo 'Stunned!'
+end
+
+# Check prepared spell
+echo "Prepared: #{XMLData.prepared_spell}"
+```
+
+## Injuries
+
+<ResponseField name="injuries" type="hash">
+  Hash of body locations with wound/scar data
+  
+  Structure: `{ location => { 'wound' => rank, 'scar' => rank } }`
+  
+  Locations: 'head', 'neck', 'chest', 'abdomen', 'back', 'rightArm', 'leftArm', 
+  'rightHand', 'leftHand', 'rightLeg', 'leftLeg', 'rightFoot', 'leftFoot', 
+  'rightEye', 'leftEye', 'nsys'
+</ResponseField>
+
+<ResponseField name="injury_mode" type="integer">
+  Display mode: 0 = wounds, 1 = scars, 2 = both
+</ResponseField>
+
+```ruby
+# Check for head wounds
+if XMLData.injuries['head']['wound'] > 0
+  echo "Head wound rank: #{XMLData.injuries['head']['wound']}"
+end
+
+# Find all wounded locations
+XMLData.injuries.each do |location, data|
+  if data['wound'] > 0
+    echo "#{location}: rank #{data['wound']}"
+  end
+end
+```
+
+## Tasks
+
+<ResponseField name="bounty_task" type="string">
+  Current bounty task description
+</ResponseField>
+
+<ResponseField name="society_task" type="string">
+  Current society task description
+</ResponseField>
+
+## Active Spells & Dialogs
+
+<ResponseField name="dialogs" type="hash">
+  Hash of dialog data from PSM 3.0, including active spells, buffs, debuffs, cooldowns
+  
+  Structure: `{ dialog_name => { spell_name => expiry_time } }`
+</ResponseField>
+
+<ResponseField name="active_spells" type="hash">
+  Legacy method - returns combined hash of all active spells with expiry times
+</ResponseField>
+
+```ruby
+# Check if a spell is active
+if XMLData.active_spells.key?('Haste')
+  expires = XMLData.active_spells['Haste']
+  remaining = expires - Time.now
+  echo "Haste expires in #{remaining.round} seconds"
+end
+
+# Check specific dialog category
+XMLData.dialogs['Buffs'].each do |spell, expires|
+  echo "#{spell}: #{(expires - Time.now).round}s"
+end
+```
+
+## DragonRealms Specific
+
+<ResponseField name="dr_active_spells" type="hash">
+  Hash of active spells with durations (DR only)
+</ResponseField>
+
+<ResponseField name="dr_active_spells_stellar_percentage" type="integer">
+  Stellar Collector percentage (DR Moon Mage)
+</ResponseField>
+
+<ResponseField name="dr_active_spells_slivers" type="boolean">
+  Whether character has slivers active (DR Moon Mage)
+</ResponseField>
+
+## Familiar (GemStone)
+
+<ResponseField name="familiar_room_title" type="string">
+  Familiar's current room title
+</ResponseField>
+
+<ResponseField name="familiar_room_description" type="string">
+  Familiar's room description
+</ResponseField>
+
+<ResponseField name="familiar_room_exits" type="array">
+  Familiar's available exits
+</ResponseField>
+
+## Other Properties
+
+<ResponseField name="stow_container_id" type="string">
+  ID of the designated stow container
+</ResponseField>
+
+<ResponseField name="prompt" type="string">
+  Current game prompt text
+</ResponseField>
+
+<ResponseField name="current_target_ids" type="array">
+  Array of current target IDs
+</ResponseField>
+
+<ResponseField name="current_target_id" type="string">
+  Primary target ID
+</ResponseField>
+
+<ResponseField name="room_window_disabled" type="boolean">
+  Whether room window is disabled in current location
+</ResponseField>
+
+## Usage Examples
+
+### Combat Monitoring
+
+```ruby
+# Wait until healthy and ready
+wait_until { 
+  XMLData.health == XMLData.max_health &&
+  XMLData.mana > 30 &&
+  XMLData.indicator['IconSTUNNED'] != 'y' &&
+  XMLData.roundtime_end <= XMLData.server_time
+}
+
+echo 'Ready for combat!'
+```
+
+### Movement Tracking
+
+```ruby
+start_room = XMLData.room_count
+start_title = XMLData.room_title
+
+fput 'go door'
+
+if wait_until(5) { XMLData.room_count > start_room }
+  echo "Moved from #{start_title} to #{XMLData.room_title}"
+else
+  echo 'Movement failed or timed out'
+end
+```
+
+### Buff Management
+
+```ruby
+required_buffs = ['Haste', 'Spirit Defense', 'Elemental Defense']
+
+required_buffs.each do |buff|
+  unless XMLData.active_spells.key?(buff)
+    echo "Missing #{buff} - recasting"
+    # Cast spell logic here
+  end
+end
+```
+
+## See Also
+
+- [Script](/api/script) - Script management
+- [GameObj](https://github.com/elanthia-online/lich-5/wiki/GameObj-class) - Object tracking
+- [Room](https://github.com/elanthia-online/lich-5/wiki/Room-class) - Room navigation

@@ -1,0 +1,357 @@
+---
+title: Front-ends
+description: Understanding Lich's proxy architecture and supported front-end clients
+icon: window
+---
+
+## Overview
+
+Lich acts as a **proxy** between your front-end client and the game server. It sits in the middle of the connection, intercepting and modifying game data streams in both directions. This architecture allows scripts to interact with game data, modify output, and inject commands.
+
+```mermaid
+graph LR
+    A[Front-end Client] <-->|Game Protocol| B[Lich Proxy]
+    B <-->|Modified Stream| C[Game Server]
+    B <-->|Script API| D[Scripts]
+```
+
+## Supported Front-ends
+
+Lich supports multiple front-end clients, each with different capabilities:
+
+### Modern Front-ends (XML-based)
+
+<AccordionGroup>
+  <Accordion title="Wrayth" icon="star">
+    **Capabilities:** XML, Streams, Mono, Room Window
+    
+    Wrayth is the default front-end identity for Lich. It supports full XML parsing, multiple data streams, and monospace formatting.
+    
+    ```bash
+    # Wrayth is the default, no flag needed
+    lich
+    ```
+  </Accordion>
+
+  <Accordion title="StormFront" icon="cloud">
+    **Capabilities:** XML, Streams, Mono, Room Window
+    
+    Simutronics' official XML-based client for Windows.
+    
+    ```bash
+    lich --stormfront
+    lich -s
+    ```
+  </Accordion>
+
+  <Accordion title="Profanity" icon="terminal">
+    **Capabilities:** XML, Streams
+    
+    Terminal-based front-end for Linux/macOS. Works via detachable client mode.
+    
+    ```bash
+    lich --without-frontend --detachable-client=8000
+    # Then connect Profanity to localhost:8000
+    ```
+  </Accordion>
+
+  <Accordion title="Genie" icon="wand-magic-sparkles">
+    **Capabilities:** XML, Mono
+    
+    XML-based client primarily for DragonRealms.
+    
+    ```bash
+    lich --dragonrealms --genie
+    ```
+  </Accordion>
+
+  <Accordion title="Frostbite" icon="snowflake">
+    **Capabilities:** XML
+    
+    Modern XML-based client.
+    
+    ```bash
+    lich --frostbite
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Legacy Front-ends (GSL-based)
+
+<AccordionGroup>
+  <Accordion title="Wizard" icon="hat-wizard">
+    **Capabilities:** GSL (Game Scripting Language)
+    
+    Simutronics' original front-end using GSL formatting.
+    
+    ```bash
+    lich --wizard
+    lich -w
+    ```
+  </Accordion>
+
+  <Accordion title="Avalon" icon="book">
+    **Capabilities:** GSL
+    
+    Alternative GSL-based front-end.
+    
+    ```bash
+    lich --avalon
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Front-end Capabilities
+
+### Capability Matrix
+
+| Front-end | XML | Streams | Mono | Room Window | GSL |
+|-----------|-----|---------|------|-------------|-----|
+| Wrayth | ✅ | ✅ | ✅ | ✅ | ❌ |
+| StormFront | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Profanity | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Genie | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Frostbite | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Wizard | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Avalon | ❌ | ❌ | ❌ | ❌ | ✅ |
+
+### Capability Definitions
+
+<CardGroup cols={2}>
+  <Card title="XML" icon="code">
+    Supports XML tags for structured game data parsing
+  </Card>
+  <Card title="Streams" icon="water">
+    Multiple data streams (experience, thoughts, conversations, etc.)
+  </Card>
+  <Card title="Mono" icon="align-left">
+    Monospace text formatting support
+  </Card>
+  <Card title="Room Window" icon="window">
+    Separate room description window
+  </Card>
+  <Card title="GSL" icon="scroll">
+    Game Scripting Language support
+  </Card>
+</CardGroup>
+
+## Front-end Detection
+
+Lich automatically detects and configures front-end capabilities:
+
+```ruby lib/common/front-end.rb
+module Lich
+  module Common
+    module Frontend
+      # Check if front-end supports XML
+      Frontend.supports_xml?        # => true/false
+      
+      # Check if front-end supports streams
+      Frontend.supports_streams?    # => true/false
+      
+      # Check if front-end supports mono
+      Frontend.supports_mono?       # => true/false
+      
+      # Check if front-end supports room window
+      Frontend.supports_room_window? # => true/false
+      
+      # Get current front-end name
+      Frontend.client               # => "stormfront", "wizard", etc.
+    end
+  end
+end
+```
+
+## How the Proxy Works
+
+### Connection Flow
+
+1. **Front-end connects** to Lich (typically on localhost)
+2. **Lich authenticates** with the game server using your credentials
+3. **Lich establishes** the game connection
+4. **Data flows** bidirectionally through Lich:
+   - **Downstream**: Game → Lich → Scripts → Front-end
+   - **Upstream**: Front-end → Lich → Scripts → Game
+
+### Client String Negotiation
+
+When connecting, Lich identifies itself to the game server:
+
+```ruby lib/common/front-end.rb
+# Default client string (Wrayth identity)
+CLIENT_STRING = "/FE:WRAYTH /VERSION:1.0.1.28 /P:WIN_UNKNOWN /XML"
+```
+
+This tells the game server:
+- Front-end type: WRAYTH
+- Version: 1.0.1.28
+- Platform: WIN_UNKNOWN
+- Protocol: XML
+
+### Session Files
+
+Lich creates session files for detachable clients:
+
+```ruby lib/common/front-end.rb
+# Creates session descriptor at /tmp/simutronics/sessions/
+Frontend.create_session_file(
+  name: "CharacterName",
+  host: "127.0.0.1", 
+  port: 8000
+)
+```
+
+This allows clients like Profanity to discover and connect to Lich.
+
+## Front-end PID Tracking
+
+Lich tracks the front-end process for features like window refocusing:
+
+```ruby lib/common/front-end.rb
+# Initialize from parent process (for Warlock)
+Frontend.init_from_parent(parent_pid)
+
+# Set from detachable client (for Profanity)
+Frontend.set_from_client(pid)
+
+# Get current front-end PID
+Frontend.pid  # => 12345
+
+# Refocus front-end window
+Frontend.refocus
+```
+
+This works across platforms:
+- **Windows**: Uses Win32 API via FFI
+- **macOS**: Uses AppleScript via `osascript`
+- **Linux**: Uses `xdotool` for window management
+
+## Detachable Client Mode
+
+Run Lich as a server that clients can connect to:
+
+```bash
+# Start Lich on port 8000
+lich --without-frontend --detachable-client=8000 --login=MyCharacter
+
+# Or specify host and port
+lich --without-frontend --detachable-client=127.0.0.1:8000
+```
+
+Then connect your client (e.g., Profanity) to `localhost:8000`.
+
+<Note>
+Detachable client mode is ideal for:
+- Running Lich on a server
+- Using terminal-based clients
+- Connecting multiple clients to one Lich instance
+</Note>
+
+## Headless Mode
+
+Run Lich without any front-end or GUI:
+
+```bash
+lich --no-gui --without-frontend --start-scripts=autohunt,upkeep
+```
+
+This is useful for:
+- Automated botting on servers
+- Background script execution
+- CI/CD testing environments
+
+## Registering Custom Front-ends
+
+Advanced users can register custom front-ends:
+
+```ruby
+module Lich
+  module Common
+    module Frontend
+      # Register a custom front-end
+      register(
+        :myclient,
+        capabilities: [:xml, :streams, :mono],
+        metadata: { client_string: "/FE:MYCLIENT /VERSION:1.0.0 /XML" }
+      )
+    end
+  end
+end
+```
+
+<Warning>
+Custom front-end registration requires modifying Lich source code or loading it via a startup script.
+</Warning>
+
+## Front-end Handshake
+
+For Wizard/Avalon/Frostbite, Lich sends a handshake sequence:
+
+```ruby lib/common/front-end.rb
+Frontend.send_handshake(version_string)
+# Sends:
+# 1. Version string
+# 2. Command prefix (2x)
+# 3. Setup commands:
+#    - _injury 2
+#    - _flag Display Inventory Boxes 1
+#    - _flag Display Dialog Boxes 0
+```
+
+## Troubleshooting
+
+### Front-end Won't Connect
+
+<Steps>
+  <Step title="Check Lich is running">
+    Verify Lich started successfully and shows waiting for connection
+  </Step>
+  <Step title="Verify ports">
+    Ensure your front-end is connecting to the correct port (usually 8000)
+  </Step>
+  <Step title="Check firewall">
+    Make sure localhost connections aren't blocked
+  </Step>
+  <Step title="Try different front-end">
+    Test with a different front-end to isolate the issue
+  </Step>
+</Steps>
+
+### Stream Data Not Working
+
+```ruby
+# Check if current front-end supports streams
+if Frontend.supports_streams?
+  # Stream features available
+else
+  # Fall back to non-stream behavior
+end
+```
+
+### XML Parsing Issues
+
+```ruby
+# Verify XML support
+if Frontend.supports_xml?
+  # Can parse XML tags
+else
+  # Use GSL parsing instead
+end
+```
+
+## Related Topics
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/advanced/configuration">
+    Command-line options for front-ends
+  </Card>
+  <Card title="GTK Interface" icon="desktop" href="/advanced/gtk-interface">
+    Lich's built-in GUI launcher
+  </Card>
+  <Card title="Scripts" icon="scroll" href="/scripting/basics">
+    Writing scripts that work with all front-ends
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/frontend">
+    Complete Frontend API documentation
+  </Card>
+</CardGroup>

@@ -1,0 +1,138 @@
+---
+title: "Opts"
+description: "Command-line argument parser for scripts and utilities"
+---
+
+## Overview
+
+The `Opts` utility provides a generic CLI argument parser for any command-line parsing task. It separates concerns between parsing, validation, and execution, returning an immutable `OpenStruct` with typed values.
+
+**Location:** `lib/util/opts.rb`
+
+## Class Methods
+
+### parse
+
+Parse an argument array (typically `ARGV`) into an immutable `OpenStruct` based on a schema definition.
+
+```ruby
+Opts.parse(argv, schema = {}) → OpenStruct
+```
+
+<ParamField path="argv" type="Array<String>" required>
+  Argument list to parse (usually `ARGV`)
+</ParamField>
+
+<ParamField path="schema" type="Hash" default="{}">
+  Option definitions with metadata. Each key represents an option name, and the value is a hash with:
+  
+  - `:type` (Symbol) - Type coercion: `:string`, `:boolean`, `:integer`, or `:array`
+  - `:default` (Object) - Default value if not provided
+  - `:parser` (Proc) - Custom parser function for complex transformations
+  - `:short` (String) - Short form flag (e.g., "v" for "-v")
+</ParamField>
+
+<ResponseField name="return" type="OpenStruct">
+  Frozen OpenStruct with all specified keys from the schema
+</ResponseField>
+
+## Examples
+
+### Basic Usage
+
+```ruby
+opts = Lich::Util::Opts.parse(ARGV, {
+  gui: { type: :boolean, default: true },
+  account: { type: :string },
+  password: { type: :string }
+})
+
+puts opts.gui      # true
+puts opts.account  # "myaccount"
+```
+
+### Boolean Flags
+
+```ruby
+opts = Lich::Util::Opts.parse(['--verbose'], {
+  verbose: { type: :boolean, default: false }
+})
+
+puts opts.verbose  # true
+```
+
+### Custom Parser
+
+```ruby
+opts = Lich::Util::Opts.parse(['--host=localhost:4000'], {
+  host: { 
+    type: :string, 
+    parser: ->(v) { 
+      h, p = v.split(':')
+      { host: h, port: p.to_i } 
+    } 
+  }
+})
+
+puts opts.host  # { host: "localhost", port: 4000 }
+```
+
+### Integer Type
+
+```ruby
+opts = Lich::Util::Opts.parse(['--port', '8080'], {
+  port: { type: :integer, default: 3000 }
+})
+
+puts opts.port  # 8080 (Integer)
+```
+
+### Array Type
+
+```ruby
+opts = Lich::Util::Opts.parse(['--files', 'a.txt', 'b.txt', 'c.txt'], {
+  files: { type: :array }
+})
+
+puts opts.files  # ["a.txt", "b.txt", "c.txt"]
+```
+
+### Short Flags
+
+```ruby
+opts = Lich::Util::Opts.parse(['-v'], {
+  verbose: { type: :boolean, short: 'v' }
+})
+
+puts opts.verbose  # true
+```
+
+## Argument Formats
+
+The parser supports multiple argument formats:
+
+- Boolean flags: `--verbose` or `-v`
+- Separate value: `--port 8080`
+- Equals syntax: `--port=8080`
+- Multiple values (array): `--files a.txt b.txt c.txt`
+
+Option names with underscores in the schema are automatically converted to dashes in the CLI (e.g., `max_connections` → `--max-connections`).
+
+## Type Coercion
+
+| Type | Behavior |
+|------|----------|
+| `:boolean` | Presence of flag sets to `true`. With `=` syntax: matches `true/on/yes/1` (case-insensitive) |
+| `:string` | Takes next argument or value after `=` |
+| `:integer` | Converts to integer using `.to_i` |
+| `:array` | Collects all following arguments until next flag |
+| Custom `:parser` | Calls provided Proc with the value string |
+
+## Immutability
+
+The returned `OpenStruct` is frozen, making the parsed options immutable. This prevents accidental modification and makes the options safe to pass around.
+
+```ruby
+opts = Lich::Util::Opts.parse(ARGV, { verbose: { type: :boolean } })
+opts.verbose = false  # raises FrozenError
+```

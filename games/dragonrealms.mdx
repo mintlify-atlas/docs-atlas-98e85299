@@ -1,0 +1,538 @@
+---
+title: DragonRealms Support
+description: Comprehensive support for DragonRealms-specific features, character data, and game mechanics
+---
+
+Lich 5 provides extensive support for DragonRealms (DR), including game-specific modules for skill tracking, character statistics, guild systems, and utility functions. All DragonRealms-specific functionality is namespaced under `Lich::DragonRealms`.
+
+## Overview
+
+The DragonRealms implementation includes:
+
+- **DRInfomon**: Core data tracking and parsing system
+- **DRSkill**: Comprehensive skill tracking and experience monitoring
+- **DRStats**: Character statistics and attributes
+- **DRSpells**: Spell and ability management
+- **DRC (Commons)**: Extensive utility functions for scripting
+- **EquipManager**: Equipment management system
+- **Guild-Specific Systems**: Support for all DR guilds
+
+## Core Modules
+
+### DRSkill
+
+The skill tracking system monitors all character skills, ranks, experience rates, and progress.
+
+<CodeGroup>
+```ruby Skill Queries
+# Get skill information
+rank = Lich::DragonRealms::DRSkill.getrank("Evasion")        # Earned ranks
+exp = Lich::DragonRealms::DRSkill.getxp("Evasion")          # Current mindstate (0-34)
+percent = Lich::DragonRealms::DRSkill.getpercent("Evasion") # Percent to next rank
+
+# Get rank with modifiers (buffs/debuffs)
+modrank = Lich::DragonRealms::DRSkill.getmodrank("Evasion")
+
+# Get skillset
+skillset = Lich::DragonRealms::DRSkill.getskillset("Evasion")
+# Returns: "Armor", "Weapon", "Magic", "Survival", "Lore"
+
+# Check if skill exists
+if Lich::DragonRealms::DRSkill.include?("Empathy")
+  # Skill is tracked
+end
+```
+
+```ruby Experience Tracking
+# Track rank gains since baseline reset
+gains = Lich::DragonRealms::DRSkill.gained_exp("Evasion")
+# Returns float like 0.42 (gained 0.42 ranks)
+
+# Reset baseline to track new session
+Lich::DragonRealms::DRSkill.reset
+
+# Get session start time
+start = Lich::DragonRealms::DRSkill.start_time
+
+# Get recently gained skills (for exp-monitor)
+gained = Lich::DragonRealms::DRSkill.gained_skills
+# Returns: [{ skill: "Evasion", change: 2 }, ...]
+```
+
+```ruby Rested Experience
+# Check rested experience status
+Lich::DragonRealms::DRSkill.rested_active?         # Is rested exp active?
+Lich::DragonRealms::DRSkill.rested_exp_stored      # Stored rested time (seconds)
+Lich::DragonRealms::DRSkill.rested_exp_usable      # Usable rested time (seconds)
+Lich::DragonRealms::DRSkill.rested_exp_refresh     # Time until refresh (seconds)
+```
+
+```ruby List All Skills
+# Get all tracked skills
+skills = Lich::DragonRealms::DRSkill.list
+skills.each do |skill|
+  puts "#{skill.name}: #{skill.rank}.#{skill.percent}% [#{skill.exp}/34]"
+end
+
+# Or use convenience method
+Lich::DragonRealms::DRSkill.listall
+```
+</CodeGroup>
+
+<Note>
+DRSkill automatically handles guild-specific skill aliases. For example, Barbarians' "Inner Fire" maps to "Primary Magic".
+</Note>
+
+### DRStats
+
+Track character statistics, guild, race, and attributes.
+
+<CodeGroup>
+```ruby Basic Character Info
+# Character identity
+Lich::DragonRealms::DRStats.name      # Character name
+Lich::DragonRealms::DRStats.race      # Race
+Lich::DragonRealms::DRStats.guild     # Guild name
+Lich::DragonRealms::DRStats.gender    # Gender
+Lich::DragonRealms::DRStats.age       # Age
+Lich::DragonRealms::DRStats.circle    # Circle/level
+```
+
+```ruby Physical Attributes
+# Primary stats
+Lich::DragonRealms::DRStats.strength       # STR
+Lich::DragonRealms::DRStats.stamina        # STA
+Lich::DragonRealms::DRStats.reflex         # REF
+Lich::DragonRealms::DRStats.agility        # AGI
+Lich::DragonRealms::DRStats.intelligence   # INT
+Lich::DragonRealms::DRStats.wisdom         # WIS
+Lich::DragonRealms::DRStats.discipline     # DIS
+Lich::DragonRealms::DRStats.charisma       # CHA
+```
+
+```ruby Resource Pools
+# Current resource levels (from XMLData)
+Lich::DragonRealms::DRStats.health         # HP
+Lich::DragonRealms::DRStats.mana           # Mana
+Lich::DragonRealms::DRStats.fatigue        # Fatigue
+Lich::DragonRealms::DRStats.spirit         # Spirit
+Lich::DragonRealms::DRStats.concentration  # Concentration
+```
+
+```ruby Additional Stats
+# Other character data
+Lich::DragonRealms::DRStats.favors         # Deity favors
+Lich::DragonRealms::DRStats.tdps           # TDPs
+Lich::DragonRealms::DRStats.luck           # Luck stat
+Lich::DragonRealms::DRStats.balance        # Balance
+Lich::DragonRealms::DRStats.encumbrance    # Encumbrance level
+```
+</CodeGroup>
+
+### Guild Detection
+
+Convenience methods for guild-specific logic:
+
+```ruby Guild Checks
+# Check current guild
+if Lich::DragonRealms::DRStats.barbarian?
+  # Barbarian-specific code
+elsif Lich::DragonRealms::DRStats.moon_mage?
+  # Moon Mage-specific code
+end
+
+# All guild check methods:
+Lich::DragonRealms::DRStats.barbarian?
+Lich::DragonRealms::DRStats.bard?
+Lich::DragonRealms::DRStats.cleric?
+Lich::DragonRealms::DRStats.commoner?
+Lich::DragonRealms::DRStats.empath?
+Lich::DragonRealms::DRStats.moon_mage?
+Lich::DragonRealms::DRStats.necromancer?
+Lich::DragonRealms::DRStats.paladin?
+Lich::DragonRealms::DRStats.ranger?
+Lich::DragonRealms::DRStats.thief?
+Lich::DragonRealms::DRStats.trader?
+Lich::DragonRealms::DRStats.warrior_mage?
+
+# Get native mana type
+mana_type = Lich::DragonRealms::DRStats.native_mana
+# Returns: 'arcane', 'lunar', 'elemental', 'holy', 'life', or nil
+```
+
+## DRC: Commons Module
+
+The `DRC` module (DragonRealms Commons) provides essential utility functions used across DR scripts.
+
+### Command Helpers
+
+<CodeGroup>
+```ruby bput - Smart Command Execution
+# Better than fput - waits for RT and retries
+result = Lich::DragonRealms::DRC.bput("retreat", "You retreat", "already as far")
+
+# With timeout
+result = Lich::DragonRealms::DRC.bput(
+  "forage grass",
+  { 'timeout' => 5 },
+  "You manage to find",
+  "You fail to find"
+)
+
+# Ignore roundtime
+result = Lich::DragonRealms::DRC.bput(
+  "look",
+  { 'ignore_rt' => true },
+  /^\[.+\]/
+)
+```
+
+```ruby collect - Resource Gathering
+# Collect resources with smart retry
+Lich::DragonRealms::DRC.collect("grass")
+Lich::DragonRealms::DRC.collect("rocks")
+Lich::DragonRealms::DRC.collect("sticks")
+
+# Built-in handling for:
+# - Full hands
+# - Room too cluttered
+# - Nothing to collect
+# - Automatic retry logic
+```
+</CodeGroup>
+
+### Combat Helpers
+
+```ruby Retreat and Combat
+# Safe retreat from combat
+Lich::DragonRealms::DRC.retreat
+
+# The retreat function handles:
+# - Already retreated
+# - Held in place
+# - No place to retreat
+# - Prone state
+```
+
+### Assess Teach
+
+```ruby Teaching System
+# Parse teaching information
+teacher_data = Lich::DragonRealms::DRC.assess_teach
+# Returns hash with teacher and skill info
+```
+
+### Weapon Detection
+
+```ruby Weapon Type Checks
+# Check if weapon is ranged
+weapon = "longbow"
+if weapon =~ Lich::DragonRealms::DRC::COMMON_RANGED_WEAPONS_PATTERN
+  # It's a common ranged weapon
+end
+
+if weapon =~ Lich::DragonRealms::DRC::RACIAL_RANGED_WEAPONS_PATTERN
+  # It's a racial/Gamgweth ranged weapon
+end
+```
+
+## Advanced Commons Modules
+
+The Commons system includes specialized modules for common scripting tasks:
+
+### Common Items
+
+```ruby Item Management
+# From: common-items.rb
+# Provides item manipulation utilities
+# - Container management
+# - Item storage and retrieval
+# - Equipment handling
+```
+
+### Common Travel
+
+```ruby Movement Utilities
+# From: common-travel.rb
+# Provides pathfinding and movement
+# - Room navigation
+# - Obstacle handling
+# - Travel optimization
+```
+
+### Common Money
+
+```ruby Currency Management
+# From: common-money.rb
+# Handles DR currency operations
+# - Coin management
+# - Banking operations
+# - Transaction tracking
+```
+
+### Common Healing
+
+```ruby Healing System
+# From: common-healing.rb
+# Manages healing operations
+# - Wound tracking
+# - Healing methods
+# - Herb usage
+```
+
+### Guild-Specific Commons
+
+<CardGroup cols={3}>
+  <Card title="Common Arcana" icon="star">
+    Arcane magic utilities for magical guilds
+  </Card>
+  
+  <Card title="Common Moonmage" icon="moon">
+    Moon Mage-specific functionality (prediction, constellation tracking)
+  </Card>
+  
+  <Card title="Common Theurgy" icon="hands-praying">
+    Holy magic utilities for Clerics and Paladins
+  </Card>
+  
+  <Card title="Common Summoning" icon="ghost">
+    Summoning creature management
+  </Card>
+</CardGroup>
+
+### Common Crafting
+
+```ruby Crafting System
+# From: common-crafting.rb
+# Comprehensive crafting support
+# - All crafting disciplines
+# - Recipe management
+# - Material tracking
+# - Quality control
+```
+
+## EquipManager
+
+Manage equipment sets and gear swapping.
+
+```ruby Equipment Management
+# From: equipmanager.rb
+# Handles equipment configurations
+# - Save equipment sets
+# - Quick gear swapping
+# - Combat/travel loadouts
+# - Wounded equipment handling
+```
+
+## DRSpells
+
+Spell and ability tracking for DragonRealms.
+
+```ruby Spell Management
+# Spell state tracking
+# Ability cooldowns
+# Spell slot management
+```
+
+## DRRoom
+
+Room information and tracking.
+
+```ruby Room Data
+# Current room information
+# Area tracking
+# Environment detection
+```
+
+## DRExpMonitor
+
+Automatic experience gain monitoring and display.
+
+```ruby Experience Monitor
+# Automatically tracks and displays experience gains
+# Controlled by Lich settings:
+
+# Toggle on/off
+;display expgains
+
+# Toggle inline display
+;display inlineexp
+```
+
+<Info>
+DRExpMonitor automatically starts based on the `Lich.display_expgains` setting. It defaults to ON for non-Genie frontends.
+</Info>
+
+## Banking System
+
+From `drbanking.rb`, provides banking operations:
+
+```ruby Banking
+# Banking utilities
+# - Deposit/withdraw
+# - Balance checking
+# - Multi-bank support
+```
+
+## Event System
+
+DragonRealms event handling from `events.rb`:
+
+```ruby Events
+# Game event detection
+# Custom event handlers
+# Event-driven scripting
+```
+
+## Slackbot Integration
+
+```ruby Slack Notifications
+# From: slackbot.rb
+# Send notifications to Slack
+# - Death notifications
+# - Milestone alerts
+# - Custom messages
+```
+
+## Variable System
+
+From `drvariables.rb`, manages script variables and configuration:
+
+```ruby Variables
+# Persistent variable storage
+# Character-specific settings
+# Cross-script data sharing
+```
+
+## Parser System
+
+From `drparser.rb`, handles game output parsing:
+
+```ruby Parsing
+# Game output interpretation
+# Data extraction
+# Pattern matching
+```
+
+## Skill Data
+
+From `drdefs.rb`, provides skill definitions and constants:
+
+```ruby Skill Definitions
+# DR_SKILLS_DATA constant
+# - Skillset mappings
+# - Guild aliases
+# - Skill relationships
+```
+
+## Best Practices
+
+<Steps>
+  <Step title="Use DRC.bput for Commands">
+    Always prefer `DRC.bput` over `fput` for DR scripts. It handles roundtime and retries automatically.
+  </Step>
+  
+  <Step title="Check Guild Before Using Guild-Specific Features">
+    Use `DRStats.guild_name?` methods to ensure guild-specific code only runs for appropriate characters.
+  </Step>
+  
+  <Step title="Track Baselines">
+    Call `DRSkill.reset` at the start of your script to establish a baseline for tracking progress.
+  </Step>
+  
+  <Step title="Handle Skill Aliases">
+    Use `DRSkill.lookup_alias` when working with guild-specific skill names.
+  </Step>
+  
+  <Step title="Leverage Commons Modules">
+    The Commons modules (common-items, common-travel, etc.) contain battle-tested utilities. Use them instead of reimplementing.
+  </Step>
+</Steps>
+
+## Common Patterns
+
+### Skill Training Loop
+
+```ruby Skill Training
+Lich::DragonRealms::DRSkill.reset  # Set baseline
+
+loop do
+  # Train skills
+  result = Lich::DragonRealms::DRC.bput("practice", "You practice", "You need")
+  
+  # Check progress
+  gained = Lich::DragonRealms::DRSkill.gained_exp("Evasion")
+  break if gained >= 1.0  # Stop after 1 rank
+  
+  pause 30
+end
+```
+
+### Guild-Specific Behavior
+
+```ruby Guild Behavior
+if Lich::DragonRealms::DRStats.empath?
+  # Empath healing logic
+  Lich::DragonRealms::DRC.bput("heal self", "You begin")
+elsif Lich::DragonRealms::DRStats.moon_mage?
+  # Moon Mage prediction
+  Lich::DragonRealms::DRC.bput("predict weather", "You close your eyes")
+end
+```
+
+### Resource Management
+
+```ruby Resource Check
+# Check if resources are sufficient
+if Lich::DragonRealms::DRStats.mana < 20
+  echo "Low mana, pausing to recover"
+  pause 60
+end
+
+if Lich::DragonRealms::DRStats.fatigue < 30
+  echo "Tired, resting"
+  pause 60
+end
+```
+
+## Migration from Lich 4
+
+If migrating scripts from Lich 4:
+
+<Warning>
+Ensure you use the full namespace `Lich::DragonRealms::` prefix for all DR-specific modules. Legacy scripts may have relied on global namespace pollution.
+</Warning>
+
+<CodeGroup>
+```ruby Lich 4 (Old)
+# Old style - may not work
+DRSkill.getrank("Evasion")
+DRStats.guild
+```
+
+```ruby Lich 5 (New)
+# New style - correct
+Lich::DragonRealms::DRSkill.getrank("Evasion")
+Lich::DragonRealms::DRStats.guild
+```
+</CodeGroup>
+
+## See Also
+
+<CardGroup cols={2}>
+  <Card title="XMLData API" icon="user" href="/api/xmldata">
+    Core character data APIs
+  </Card>
+  
+  <Card title="GameObj API" icon="cube" href="/api/gameobj">
+    Working with game objects
+  </Card>
+  
+  <Card title="Script Development" icon="code" href="/scripts/writing-scripts">
+    Script development fundamentals
+  </Card>
+  
+  <Card title="Global Methods" icon="terminal" href="/scripts/global-methods">
+    Available script commands
+  </Card>
+</CardGroup>

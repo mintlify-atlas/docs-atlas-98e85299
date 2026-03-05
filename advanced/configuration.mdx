@@ -1,0 +1,307 @@
+---
+title: Configuration
+description: Command-line options and directory configuration for Lich 5
+icon: sliders
+---
+
+## Overview
+
+Lich 5 provides extensive command-line configuration options for customizing installation paths, connection settings, and runtime behavior. This guide covers all available options and environment configuration.
+
+## Command-Line Options
+
+### General Options
+
+<CodeGroup>
+```bash Help and Version
+lich --help           # Display help message
+lich -h               # Short form
+
+lich --version        # Display version and credits
+lich -v               # Short form
+```
+
+```bash Directory Configuration
+lich --home=/path/to/lich     # Set main Lich directory
+lich -d /path/to/lich         # Short form
+
+lich --script-dir=/path       # Set scripts directory
+lich --data-dir=/path         # Set data directory
+lich --temp-dir=/path         # Set temporary files directory
+lich --hosts-dir=/path        # Set hosts directory
+lich --logs-dir=/path         # Set logs directory
+lich --backup-dir=/path       # Set backup directory
+```
+</CodeGroup>
+
+### Frontend and GUI Options
+
+<CodeGroup>
+```bash Frontend Selection
+lich --wizard         # Run in Wizard mode (default)
+lich -w
+
+lich --stormfront     # Run in StormFront mode
+lich -s
+
+lich --avalon         # Run in Avalon mode
+lich --frostbite      # Run in Frostbite mode
+lich --genie          # Run in Genie mode
+```
+
+```bash GUI Options
+lich --gui            # Enable GUI (default)
+lich --no-gui         # Run without GUI (headless mode)
+
+lich --dark-mode=true    # Enable dark mode
+lich --dark-mode=false   # Disable dark mode
+lich --dark-mode=on      # Alternative syntax
+lich --dark-mode=off     # Alternative syntax
+```
+</CodeGroup>
+
+### Game Server Options
+
+<CodeGroup>
+```bash GemStone IV
+lich --gemstone       # GemStone IV Prime (default)
+lich --gs
+
+lich --shattered      # GemStone IV Shattered
+lich --platinum       # GemStone IV Platinum
+lich --test           # GemStone IV Test server
+```
+
+```bash DragonRealms
+lich --dragonrealms   # DragonRealms Prime
+lich --dr
+
+lich --fallen         # DragonRealms Fallen
+lich --platinum       # DragonRealms Platinum
+lich --test           # DragonRealms Test server
+```
+
+```bash Custom Game Server
+lich --game=gs3.simutronics.net:4000
+lich -g gs3.simutronics.net:4000
+```
+</CodeGroup>
+
+### Login and Connection Options
+
+<CodeGroup>
+```bash Basic Login
+lich --login=CharacterName    # Login with character
+lich --account=AccountName    # Specify account
+lich --password=Pass123       # Specify password (not recommended)
+lich --character=CharName     # Specify character
+```
+
+```bash Connection Options
+lich --reconnect                    # Auto-reconnect on disconnect
+lich --reconnect-delay=30           # Set reconnect delay (seconds)
+
+lich --without-frontend             # Run without frontend (headless)
+
+lich --detachable-client=8000       # Enable detachable client on port
+lich --detachable-client=127.0.0.1:8000  # Specify host and port
+```
+
+```bash Script Options
+lich --start-scripts=script1,script2,script3
+lich --save                         # Save login credentials
+```
+</CodeGroup>
+
+### Password Management Options
+
+Lich provides command-line options for managing account passwords securely.
+
+<CodeGroup>
+```bash Account Management
+lich --add-account AccountName Password --frontend stormfront
+lich -aa AccountName Password --frontend stormfront
+
+lich --change-account-password AccountName NewPassword
+lich -cap AccountName NewPassword
+```
+
+```bash Master Password (Enhanced Mode)
+lich --change-master-password
+lich -cmp
+
+lich --recover-master-password
+lich -rmp
+
+lich --master-password "MyMasterPass"
+lich -mp "MyMasterPass"
+```
+
+```bash Encryption Management
+lich --convert-entries plaintext    # Convert to plaintext
+lich --convert-entries standard     # Convert to standard encryption
+lich --convert-entries enhanced     # Convert to enhanced encryption
+
+lich --change-encryption-mode
+lich -cem
+```
+</CodeGroup>
+
+### Legacy Installation Options (Windows/WINE)
+
+<CodeGroup>
+```bash Registry Integration
+lich --install              # Full installation (SGE + SAL)
+lich --uninstall            # Full uninstallation
+
+lich --link-to-sge          # Link to Simutronics Game Entry
+lich --unlink-from-sge      # Unlink from SGE
+
+lich --link-to-sal          # Link to SAL files
+lich --unlink-from-sal      # Unlink from SAL
+```
+
+```bash WINE Configuration
+lich --wine-prefix=/path/to/wine/prefix
+```
+</CodeGroup>
+
+## Directory Structure
+
+### Default Directories
+
+Lich uses the following directory structure by default:
+
+```ruby lib/constants.rb
+LICH_DIR    # Main Lich directory (auto-detected)
+TEMP_DIR    # LICH_DIR/temp     - Temporary files
+DATA_DIR    # LICH_DIR/data     - Game data files
+SCRIPT_DIR  # LICH_DIR/scripts  - Script files
+LIB_DIR     # LICH_DIR/lib      - Library files
+MAP_DIR     # LICH_DIR/maps     - Map data
+LOG_DIR     # LICH_DIR/logs     - Log files
+BACKUP_DIR  # LICH_DIR/backup   - Backup files
+```
+
+### Customizing Directories
+
+You can override any directory using command-line options or environment variables:
+
+<CodeGroup>
+```bash Command-Line
+lich --home=/opt/lich \
+     --scripts=/usr/local/lich/scripts \
+     --data=/var/lich/data \
+     --temp=/tmp/lich
+```
+
+```bash Environment Variables
+export LICH_DIR=/opt/lich
+export SCRIPT_DIR=/usr/local/lich/scripts
+export DATA_DIR=/var/lich/data
+```
+</CodeGroup>
+
+<Note>
+Command-line options take precedence over environment variables.
+</Note>
+
+## Example Configurations
+
+### Headless Server Mode
+
+Run Lich on a server without GUI:
+
+```bash
+lich --no-gui \
+     --without-frontend \
+     --detachable-client=8000 \
+     --reconnect \
+     --reconnect-delay=30 \
+     --start-scripts=upkeep,autohunt
+```
+
+### Multi-User Setup
+
+Configure separate directories for multiple users:
+
+```bash
+# User 1
+lich --home=/home/user1/.lich \
+     --login=Character1
+
+# User 2  
+lich --home=/home/user2/.lich \
+     --login=Character2
+```
+
+### Development Setup
+
+Use test server with custom script directory:
+
+```bash
+lich --dragonrealms \
+     --test \
+     --script-dir=/home/dev/lich-scripts \
+     --data-dir=/home/dev/lich-data
+```
+
+### Dark Mode Configuration
+
+Enable dark theme for the GUI:
+
+```bash
+lich --dark-mode=on --gui
+```
+
+This applies the GTK dark theme to the Lich interface. See [GTK Interface](/advanced/gtk-interface) for more GUI options.
+
+## SAL File Launching
+
+Lich can be launched from `.sal` files (Simutronics Account Launcher) or `Gse.~xt` files:
+
+```bash
+lich /path/to/SGE.sal
+lich "C:\\Games\\SGE.sal"  # Windows path
+```
+
+The SAL file is automatically detected and processed, extracting connection information.
+
+## Hosts File Configuration
+
+Specify custom hosts file for name resolution:
+
+```bash
+lich --hosts-file=/etc/lich/custom-hosts
+lich --hosts-dir=/etc/lich/hosts.d/
+```
+
+This allows you to override game server addresses for testing or alternative servers.
+
+## Deprecated Options
+
+<Warning>
+The following options are deprecated but still supported for backward compatibility:
+
+- `$lich_dir` → Use `LICH_DIR` constant
+- `$temp_dir` → Use `TEMP_DIR` constant  
+- `$script_dir` → Use `SCRIPT_DIR` constant
+- `$data_dir` → Use `DATA_DIR` constant
+</Warning>
+
+## Related Topics
+
+<CardGroup cols={2}>
+  <Card title="Front-ends" icon="window" href="/advanced/front-ends">
+    Learn about supported front-end clients
+  </Card>
+  <Card title="GTK Interface" icon="desktop" href="/advanced/gtk-interface">
+    Configure the GTK GUI interface
+  </Card>
+  <Card title="Updates" icon="arrow-up" href="/advanced/updates">
+    Keep Lich up to date
+  </Card>
+  <Card title="GTK Interface" icon="window" href="/advanced/gtk-interface">
+    Configure the graphical interface
+  </Card>
+</CardGroup>

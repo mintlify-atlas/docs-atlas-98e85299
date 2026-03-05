@@ -1,0 +1,446 @@
+---
+title: GTK Interface
+description: Lich's built-in GTK3 graphical launcher and configuration
+icon: desktop
+---
+
+## Overview
+
+Lich includes a built-in GTK3-based graphical interface for launching and managing game connections. The GUI provides an intuitive way to:
+
+- Select characters from saved accounts
+- Manage multiple game accounts
+- Configure connection settings
+- Launch scripts automatically
+- Manage passwords with encryption
+
+<Frame>
+  <img src="/images/lich-gui.png" alt="Lich GTK Interface" />
+</Frame>
+
+## Enabling the GUI
+
+The GUI is enabled by default when GTK3 is available:
+
+```bash
+# GUI enabled (default)
+lich --gui
+lich
+
+# Disable GUI (headless mode)
+lich --no-gui
+```
+
+<Note>
+The GUI requires GTK3 to be installed. If GTK3 is not available, Lich automatically falls back to command-line mode.
+</Note>
+
+## Installation Requirements
+
+### Linux
+
+```bash Ubuntu/Debian
+sudo apt-get install ruby-gtk3
+```
+
+```bash Fedora/RHEL
+sudo dnf install rubygem-gtk3
+```
+
+```bash Arch
+sudo pacman -S ruby-gtk3
+```
+
+### macOS
+
+```bash
+brew install gtk+3
+gem install gtk3
+```
+
+### Windows
+
+GTK3 Ruby bindings should be included with the Lich installer.
+
+## GUI Features
+
+### Account Management
+
+The GUI allows you to save and manage multiple game accounts:
+
+<Steps>
+  <Step title="Add Account">
+    Click "Add Account" and enter:
+    - Account name
+    - Password (encrypted storage)
+    - Default front-end (Wizard, StormFront, etc.)
+    - Default game (GemStone IV, DragonRealms, etc.)
+  </Step>
+  <Step title="Select Character">
+    Characters from saved accounts appear in the dropdown
+  </Step>
+  <Step title="Launch">
+    Click "Launch" to connect with the selected character
+  </Step>
+</Steps>
+
+### Password Encryption
+
+The GUI supports three encryption modes:
+
+<Tabs>
+  <Tab title="Plaintext">
+    **Security Level:** None ⚠️
+    
+    Passwords stored in plain text. Not recommended.
+    
+    ```yaml
+encryption: plaintext
+account: MyAccount
+password: MyPassword123
+    ```
+  </Tab>
+  <Tab title="Standard">
+    **Security Level:** Medium 🔒
+    
+    Passwords encrypted with machine-specific key.
+    
+    ```yaml
+encryption: standard
+account: MyAccount
+password: <encrypted_data>
+    ```
+  </Tab>
+  <Tab title="Enhanced">
+    **Security Level:** High 🔐
+    
+    Passwords encrypted with user-provided master password.
+    
+    ```yaml
+encryption: enhanced
+account: MyAccount
+password: <encrypted_data>
+master_password_required: true
+    ```
+  </Tab>
+</Tabs>
+
+Password encryption modes can be configured from the GUI account management interface or via command-line options (see [Configuration](/advanced/configuration)).
+
+### Game Selection
+
+The GUI provides a dropdown for selecting your target game:
+
+```ruby lib/common/gui/game_selection.rb
+GAME_MAPPING = {
+  'GS3' => 'GemStone IV',
+  'GSX' => 'GemStone IV Platinum',
+  'GST' => 'GemStone IV Prime Test',
+  'GSF' => 'GemStone IV Shattered',
+  'DR'  => 'DragonRealms',
+  'DRX' => 'DragonRealms Platinum',
+  'DRT' => 'DragonRealms Prime Test',
+  'DRF' => 'DragonRealms Fallen'
+}
+```
+
+### Front-end Selection
+
+Choose which front-end client to use:
+
+- **Wizard** - Legacy GSL-based client
+- **StormFront** - XML-based Windows client
+- **Avalon** - Alternative GSL client
+- **Genie** - DragonRealms XML client
+- **Frostbite** - Modern XML client
+
+### Auto-start Scripts
+
+Configure scripts to launch automatically on login:
+
+```yaml
+auto_start_scripts:
+  - repository
+  - go2
+  - lnet
+  - infomon
+```
+
+## Dark Mode
+
+Lich supports GTK's dark theme:
+
+```bash
+# Enable dark mode
+lich --dark-mode=true
+lich --dark-mode=on
+
+# Disable dark mode
+lich --dark-mode=false
+lich --dark-mode=off
+```
+
+Dark mode is applied via GTK settings:
+
+```ruby lib/common/gtk.rb
+if defined?(Gtk)
+  @theme_state = Lich.track_dark_mode = true
+  Gtk::Settings.default.gtk_application_prefer_dark_theme = true
+end
+```
+
+## Window Management
+
+### Window Persistence
+
+The GUI remembers window size and position between sessions:
+
+```ruby lib/common/gui/window_settings.rb
+# Settings saved to: data/login_gui_settings.yml
+settings = {
+  width: 800,
+  height: 600,
+  position: [100, 100]
+}
+```
+
+### Multi-Monitor Support
+
+Window positions are constrained to visible monitors:
+
+```ruby lib/common/gui/window_settings.rb
+# Ensures window appears on screen
+def constrain_to_monitor(position, width, height)
+  # Validates position is within monitor bounds
+end
+```
+
+### macOS Menu Bar Offset
+
+On macOS, the GUI accounts for the menu bar:
+
+```ruby lib/common/gui/window_settings.rb
+DARWIN_SPACER = 28  # pixels
+
+# Apply offset on macOS
+spacer = darwin? ? DARWIN_SPACER : 0
+window.move(x, y + spacer)
+```
+
+## Accessibility Features
+
+The GUI implements accessibility support:
+
+```ruby lib/common/gui/accessibility.rb
+# Make combo box accessible to screen readers
+Accessibility.make_combo_accessible(
+  combo,
+  "Game Selection",
+  "Select the game for this character"
+)
+```
+
+This provides:
+- Screen reader labels
+- Keyboard navigation
+- Focus management
+- ARIA attributes
+
+## GTK Queue for Thread Safety
+
+GTK operations must run on the main thread:
+
+```ruby lib/common/gtk.rb
+if defined?(Gtk)
+  def Gtk.queue(&block)
+    GLib::Timeout.add(1) {
+      begin
+        block.call
+      rescue StandardError => e
+        Lich.log "error in Gtk.queue: #{e}"
+      end
+      false  # don't repeat timeout
+    }
+  end
+end
+```
+
+### Usage in Scripts
+
+```ruby
+# Safe GTK operations from any thread
+Gtk.queue {
+  window = Gtk::Window.new(:toplevel)
+  window.title = "My Script Window"
+  window.show_all
+}
+```
+
+<Warning>
+Calling GTK methods directly from non-main threads will cause segmentation faults. Always use `Gtk.queue` when updating the GUI from scripts.
+</Warning>
+
+## Custom GUI Windows
+
+Scripts can create custom GTK windows:
+
+```ruby
+Gtk.queue {
+  window = Gtk::Window.new(:toplevel)
+  window.title = "Script Config"
+  window.set_default_size(400, 300)
+  
+  # Create vertical box layout
+  vbox = Gtk::Box.new(:vertical, 5)
+  window.add(vbox)
+  
+  # Add label
+  label = Gtk::Label.new("Configuration Options")
+  vbox.pack_start(label, expand: false, fill: false, padding: 5)
+  
+  # Add button
+  button = Gtk::Button.new(label: "Save")
+  button.signal_connect('clicked') {
+    echo "Button clicked!"
+  }
+  vbox.pack_start(button, expand: false, fill: false, padding: 5)
+  
+  window.show_all
+}
+```
+
+## Logo and Branding
+
+Lich includes an embedded logo:
+
+```ruby lib/common/gtk.rb
+Gtk.queue {
+  @default_icon = GdkPixbuf::Pixbuf.new(file: 'logo.png')
+}
+```
+
+The logo appears in:
+- Window title bars
+- Task bars
+- Alt+Tab switchers
+
+## Troubleshooting
+
+### GUI Won't Start
+
+<Steps>
+  <Step title="Check GTK3 Installation">
+    ```bash
+    ruby -e "require 'gtk3'; puts Gtk::VERSION.join('.')"
+    ```
+    Should print GTK version (e.g., "3.24.0")
+  </Step>
+  
+  <Step title="Check Display Environment">
+    ```bash
+    echo $DISPLAY  # Should show :0 or :1
+    ```
+    If empty, you're not in a graphical environment
+  </Step>
+  
+  <Step title="Try Headless Mode">
+    ```bash
+    lich --no-gui --login=CharacterName
+    ```
+  </Step>
+  
+  <Step title="Check Logs">
+    ```bash
+    tail -f ~/lich/logs/lich.log
+    ```
+    Look for GTK-related errors
+  </Step>
+</Steps>
+
+### Dark Mode Not Working
+
+```ruby
+# Check if dark mode is enabled
+if defined?(Gtk)
+  puts Gtk::Settings.default.gtk_application_prefer_dark_theme
+  # => should be true
+end
+```
+
+If false, try:
+
+```bash
+lich --dark-mode=on
+```
+
+### Window Position Issues
+
+Delete saved settings to reset:
+
+```bash
+rm ~/lich/data/login_gui_settings.yml
+```
+
+The window will reappear at default position on next launch.
+
+### Segmentation Faults
+
+<Warning>
+Segfaults are usually caused by calling GTK from non-main threads. Always use `Gtk.queue { }` wrapper.
+</Warning>
+
+```ruby
+# WRONG - will crash
+Thread.new {
+  window = Gtk::Window.new(:toplevel)
+}
+
+# CORRECT - thread-safe
+Thread.new {
+  Gtk.queue {
+    window = Gtk::Window.new(:toplevel)
+  }
+}
+```
+
+## Disabling the GUI Permanently
+
+To always run in headless mode:
+
+### Option 1: Shell Alias
+
+```bash ~/.bashrc
+alias lich='lich --no-gui'
+```
+
+### Option 2: Wrapper Script
+
+```bash /usr/local/bin/lich-headless
+#!/bin/bash
+lich --no-gui "$@"
+```
+
+### Option 3: Configuration File
+
+Create a startup script that sets default options:
+
+```ruby ~/.lich/startup.rb
+ARGV << '--no-gui' unless ARGV.include?('--gui')
+```
+
+## Related Topics
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/advanced/configuration">
+    Command-line GUI options
+  </Card>
+  <Card title="Front-ends" icon="window" href="/advanced/front-ends">
+    Supported client applications
+  </Card>
+  <Card title="Configuration" icon="gear" href="/advanced/configuration">
+    Command-line options and setup
+  </Card>
+  <Card title="GTK3 Documentation" icon="book" href="https://lazka.github.io/pgi-docs/Gtk-3.0/index.html">
+    Official GTK3 Ruby bindings
+  </Card>
+</CardGroup>

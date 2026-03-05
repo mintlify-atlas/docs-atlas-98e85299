@@ -1,0 +1,654 @@
+---
+title: 'Skills API'
+description: 'Access and track DragonRealms character skills, ranks, and experience'
+---
+
+## Overview
+
+The `DRSkill` class provides comprehensive access to character skill information including ranks, experience (mindstate), learning rates, and progress tracking. It automatically parses skill data from the game stream and maintains state for all skills.
+
+## DRSkill Class Methods
+
+### find_skill
+
+Finds a skill by name or alias.
+
+```ruby
+DRSkill.find_skill(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name (e.g., "Evasion") or guild-specific alias (e.g., "Inner Fire" for Barbarians)
+</ParamField>
+
+**Returns:**
+- `DRSkill` instance if found
+- `nil` if skill doesn't exist
+
+**Example:**
+
+```ruby
+skill = DRSkill.find_skill("Evasion")
+if skill
+  echo "#{skill.name}: Rank #{skill.rank}"
+end
+```
+
+### getrank
+
+Gets the earned ranks for a skill.
+
+```ruby
+DRSkill.getrank(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Returns:**
+- Integer rank value
+- `0` if skill not found
+
+**Example:**
+
+```ruby
+evasion_ranks = DRSkill.getrank("Evasion")
+# => 425
+
+if DRSkill.getrank("Backstab") > 100
+  echo "Backstab is over 100 ranks!"
+end
+```
+
+### getmodrank
+
+Gets the rank including modifiers (buffs/debuffs).
+
+```ruby
+DRSkill.getmodrank(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Returns:**
+- Integer rank plus modifier
+- `0` if skill not found
+
+**Example:**
+
+```ruby
+# Base rank: 425, Modifier: +75
+modified_rank = DRSkill.getmodrank("Athletics")
+# => 500
+
+# Check modifiers separately
+base = DRSkill.getrank("Athletics")
+modifier = DRSkill.exp_modifiers["Athletics"]
+echo "Athletics: #{base} + #{modifier} = #{base + modifier}"
+```
+
+### getxp
+
+Gets the current learning rate (mindstate) for a skill.
+
+```ruby
+DRSkill.getxp(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Returns:**
+- Integer from 0-34 representing mindstate
+- `0` if skill not found or mind is clear
+- Skills at 1750+ ranks are capped at 34
+
+**Example:**
+
+```ruby
+mindstate = DRSkill.getxp("Evasion")
+# => 24 (representing "cogitating" learning rate)
+
+if DRSkill.getxp("Evasion") >= 34
+  echo "Evasion is locked!"
+end
+
+# Wait for skill to reach threshold
+waitrt?
+wait_until { DRSkill.getxp("Stealth") >= 28 }
+echo "Stealth is engrossed or better"
+```
+
+### getpercent
+
+Gets the percent progress toward the next rank.
+
+```ruby
+DRSkill.getpercent(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Returns:**
+- Integer from 0-100
+- `0` if skill not found
+
+**Example:**
+
+```ruby
+percent = DRSkill.getpercent("Evasion")
+# => 73
+
+echo "Evasion is #{percent}% to next rank"
+```
+
+### getskillset
+
+Gets the skillset category for a skill.
+
+```ruby
+DRSkill.getskillset(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Returns:**
+- String: "Armor", "Lore", "Weapon", "Magic", or "Survival"
+- `nil` if skill not found
+
+**Example:**
+
+```ruby
+set = DRSkill.getskillset("Evasion")
+# => "Survival"
+
+if DRSkill.getskillset("Augmentation") == "Magic"
+  echo "Augmentation is a magic skill"
+end
+```
+
+### gained_exp
+
+Gets the cumulative ranks gained since the baseline was reset.
+
+```ruby
+DRSkill.gained_exp(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Returns:**
+- Float representing ranks gained (rounded to 2 decimal places)
+- `0.00` if skill not found or no gains
+
+**Example:**
+
+```ruby
+# Check progress during training session
+DRSkill.reset  # Reset baseline
+
+# ... train for a while ...
+
+gains = DRSkill.gained_exp("Evasion")
+# => 2.45
+
+echo "Gained #{gains} ranks in Evasion this session"
+```
+
+### reset
+
+Resets the baseline for all skills to current values.
+
+```ruby
+DRSkill.reset
+```
+
+**Behavior:**
+- Clears the `gained_skills` array
+- Resets `start_time` to current time
+- Sets each skill's baseline to its current value
+- Used to track progress for a play session
+
+**Example:**
+
+```ruby
+# Start a new training session
+DRSkill.reset
+echo "Skill tracking reset"
+
+# Later, check progress
+DRSkill.list.each do |skill|
+  gain = skill.current - skill.baseline
+  echo "#{skill.name}: +#{gain.round(2)}" if gain > 0
+end
+```
+
+### start_time
+
+Gets the time when skill tracking started.
+
+```ruby
+DRSkill.start_time
+```
+
+**Returns:**
+- `Time` object representing when tracking began
+
+**Example:**
+
+```ruby
+start = DRSkill.start_time
+elapsed = Time.now - start
+echo "Training for #{(elapsed / 60).round} minutes"
+```
+
+### gained_skills
+
+Accesses the array of skill gains (used by exp-monitor).
+
+```ruby
+DRSkill.gained_skills
+```
+
+**Returns:**
+- Array of hashes: `[{skill: "Evasion", change: 2}, ...]`
+- Array is continuously populated as skills gain experience
+
+**Example:**
+
+```ruby
+# Drain and process skill gains
+gains = DRSkill.gained_skills.shift(DRSkill.gained_skills.size)
+gains.each do |gain|
+  echo "#{gain[:skill]} increased by #{gain[:change]}"
+end
+```
+
+### list
+
+Gets all tracked skills.
+
+```ruby
+DRSkill.list
+```
+
+**Returns:**
+- Array of `DRSkill` instances
+
+**Example:**
+
+```ruby
+# Find all magic skills
+magic_skills = DRSkill.list.select { |s| s.skillset == "Magic" }
+magic_skills.each do |skill|
+  echo "#{skill.name}: #{skill.rank}.#{skill.percent}% [#{skill.exp}/34]"
+end
+```
+
+### listall
+
+Prints all skills to the console.
+
+```ruby
+DRSkill.listall
+```
+
+**Output:**
+```
+DRSkill: Evasion: 425.73% [24/34]
+DRSkill: Athletics: 380.45% [18/34]
+...
+```
+
+### include?
+
+Checks if a skill exists.
+
+```ruby
+DRSkill.include?(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Returns:**
+- `true` if skill is tracked
+- `false` otherwise
+
+**Example:**
+
+```ruby
+if DRSkill.include?("Inner Fire")
+  echo "You're a Barbarian!"
+end
+```
+
+### update
+
+Updates skill information (called automatically by parser).
+
+```ruby
+DRSkill.update(name, rank, exp, percent)
+```
+
+<ParamField path="name" type="string" required>
+  Skill name
+</ParamField>
+
+<ParamField path="rank" type="integer" required>
+  Earned ranks
+</ParamField>
+
+<ParamField path="exp" type="integer" required>
+  Learning rate (0-34)
+</ParamField>
+
+<ParamField path="percent" type="integer" required>
+  Percent to next rank (0-100)
+</ParamField>
+
+**Behavior:**
+- Creates new skill if it doesn't exist
+- Updates existing skill data
+- Triggers experience change tracking
+- Automatically called by XML parser
+
+### clear_mind
+
+Clears the mindstate for a skill.
+
+```ruby
+DRSkill.clear_mind(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or alias
+</ParamField>
+
+**Behavior:**
+- Sets skill's exp to 0
+- Does nothing if skill not found
+
+### lookup_alias
+
+Resolves guild-specific skill aliases.
+
+```ruby
+DRSkill.lookup_alias(skill_name)
+```
+
+<ParamField path="skill_name" type="string" required>
+  The skill name or guild-specific alias
+</ParamField>
+
+**Returns:**
+- Canonical skill name
+- Original name if no alias exists
+
+**Example:**
+
+```ruby
+# For Barbarians, "Inner Fire" is their "Primary Magic"
+canonical = DRSkill.lookup_alias("Inner Fire")
+# => "Primary Magic" (if character is Barbarian)
+
+# For other guilds
+canonical = DRSkill.lookup_alias("Holy Magic")
+# => "Primary Magic" (if character is Cleric or Paladin)
+```
+
+## Rested Experience
+
+### rested_exp_stored
+
+Gets stored rested experience in seconds.
+
+```ruby
+DRSkill.rested_exp_stored
+```
+
+**Returns:**
+- Integer seconds of stored rested experience
+- `0` if none
+
+### rested_exp_usable
+
+Gets usable rested experience in seconds.
+
+```ruby
+DRSkill.rested_exp_usable
+```
+
+**Returns:**
+- Integer seconds of usable rested experience
+- `0` if none
+
+### rested_exp_refresh
+
+Gets time until rested experience refreshes in seconds.
+
+```ruby
+DRSkill.rested_exp_refresh
+```
+
+**Returns:**
+- Integer seconds until refresh
+- `0` if none
+
+### rested_active?
+
+Checks if rested experience is active.
+
+```ruby
+DRSkill.rested_active?
+```
+
+**Returns:**
+- `true` if both stored and usable > 0
+- `false` otherwise
+
+**Example:**
+
+```ruby
+if DRSkill.rested_active?
+  stored = DRSkill.rested_exp_stored / 3600.0
+  usable = DRSkill.rested_exp_usable / 3600.0
+  echo "Rested EXP: #{stored.round(1)}h stored, #{usable.round(1)}h usable"
+end
+```
+
+### update_rested_exp
+
+Updates rested experience values (called automatically by parser).
+
+```ruby
+DRSkill.update_rested_exp(stored, usable, refresh)
+```
+
+<ParamField path="stored" type="string" required>
+  Stored time string (e.g., "4:38 hours")
+</ParamField>
+
+<ParamField path="usable" type="string" required>
+  Usable time string (e.g., "38 minutes")
+</ParamField>
+
+<ParamField path="refresh" type="string" required>
+  Refresh time string
+</ParamField>
+
+## Experience Modifiers
+
+### exp_modifiers
+
+Accesses the hash of skill modifiers.
+
+```ruby
+DRSkill.exp_modifiers
+```
+
+**Returns:**
+- Hash: `{"Athletics" => 75, "Evasion" => -10, ...}`
+- Empty hash if no modifiers
+
+**Example:**
+
+```ruby
+DRSkill.exp_modifiers.each do |skill, mod|
+  sign = mod > 0 ? "+" : ""
+  echo "#{skill}: #{sign}#{mod}"
+end
+```
+
+### update_mods
+
+Updates experience modifiers (called automatically by parser).
+
+```ruby
+DRSkill.update_mods(name, rank)
+```
+
+<ParamField path="name" type="string" required>
+  Skill name
+</ParamField>
+
+<ParamField path="rank" type="integer" required>
+  Modifier value (positive or negative)
+</ParamField>
+
+## Instance Attributes
+
+Each `DRSkill` instance has the following attributes:
+
+<ParamField path="name" type="string">
+  Skill name (e.g., "Evasion")
+</ParamField>
+
+<ParamField path="rank" type="integer">
+  Earned ranks in the skill
+</ParamField>
+
+<ParamField path="exp" type="integer">
+  Current mindstate (0-34)
+</ParamField>
+
+<ParamField path="percent" type="integer">
+  Percent to next rank (0-100)
+</ParamField>
+
+<ParamField path="current" type="float">
+  Current exact rank (rank + percent/100)
+</ParamField>
+
+<ParamField path="baseline" type="float">
+  Baseline rank for tracking gains
+</ParamField>
+
+<ParamField path="skillset" type="string">
+  Skillset category: "Armor", "Lore", "Weapon", "Magic", or "Survival"
+</ParamField>
+
+## Learning Rates
+
+DragonRealms uses a 35-state learning rate system (0-34):
+
+```ruby
+DR_LEARNING_RATES = [
+  'clear',        # 0
+  'dabbling',     # 1
+  'perusing',     # 2
+  'learning',     # 3
+  # ... (see lib/dragonrealms/drinfomon/drvariables.rb:5-41)
+  'mind lock'     # 34
+]
+```
+
+**Example:**
+
+```ruby
+exp_num = DRSkill.getxp("Evasion")
+exp_word = DR_LEARNING_RATES[exp_num]
+echo "Evasion: #{exp_word} (#{exp_num}/34)"
+# => "Evasion: cogitating (24/34)"
+```
+
+## Skill Data
+
+Skill categories and guild aliases are defined in `DR_SKILLS_DATA`:
+
+```ruby
+DR_SKILLS_DATA = {
+  skillsets: {
+    'Armor'    => ['Shield Usage', 'Light Armor', ...],
+    'Lore'     => ['Alchemy', 'Appraisal', ...],
+    'Weapon'   => ['Parry Ability', 'Small Edged', ...],
+    'Magic'    => ['Primary Magic', 'Arcana', ...],
+    'Survival' => ['Evasion', 'Athletics', ...]
+  },
+  guild_skill_aliases: {
+    'Barbarian'    => { 'Primary Magic' => 'Inner Fire' },
+    'Cleric'       => { 'Primary Magic' => 'Holy Magic' },
+    # ... (see lib/dragonrealms/drinfomon/drvariables.rb:61-157)
+  }
+}
+```
+
+## Common Patterns
+
+### Training Loop
+
+```ruby
+# Reset tracking
+DRSkill.reset
+
+# Train until skill reaches threshold
+loop do
+  # ... perform training action ...
+  pause 4
+  break if DRSkill.getxp("Evasion") >= 28
+end
+
+# Report gains
+gained = DRSkill.gained_exp("Evasion")
+echo "Gained #{gained} Evasion ranks"
+```
+
+### Multi-Skill Tracking
+
+```ruby
+skills_to_train = ["Evasion", "Athletics", "Stealth"]
+
+# Check which need training
+skills_to_train.select do |skill|
+  DRSkill.getxp(skill) < 28
+end
+```
+
+### Session Report
+
+```ruby
+DRSkill.reset
+
+# ... play session ...
+
+# Generate report
+echo "=== Session Report ==="
+DRSkill.list.each do |skill|
+  gain = skill.current - skill.baseline
+  echo "#{skill.name}: +#{gain.round(2)}" if gain > 0.01
+end
+
+elapsed = Time.now - DRSkill.start_time
+echo "Session duration: #{(elapsed / 60).round} minutes"
+```

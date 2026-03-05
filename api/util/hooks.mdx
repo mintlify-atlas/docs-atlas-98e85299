@@ -1,0 +1,448 @@
+---
+title: "Hooks"
+description: "Intercept and modify data flowing between client and game server"
+---
+
+## Overview
+
+Hooks allow scripts to intercept and modify data as it flows through Lich. There are two types:
+
+- **UpstreamHook**: Intercepts commands going from the client to the game server
+- **DownstreamHook**: Intercepts data coming from the game server to the client
+
+Both hook types use a similar API and allow multiple named hooks to be chained together.
+
+**Location:** `lib/common/upstreamhook.rb`, `lib/common/downstreamhook.rb`
+
+---
+
+## UpstreamHook
+
+Intercepts and modifies commands before they're sent to the game server.
+
+### Class Methods
+
+#### add
+
+Register a new upstream hook with a unique name.
+
+```ruby
+UpstreamHook.add(name, action) → true or false
+```
+
+<ParamField path="name" type="String | Symbol" required>
+  Unique identifier for this hook
+</ParamField>
+
+<ParamField path="action" type="Proc" required>
+  Proc that takes a string (the command) and returns a modified string or `nil` to block the command
+</ParamField>
+
+<ResponseField name="return" type="Boolean">
+  Returns `false` if action is not a Proc, otherwise implicitly `true`
+</ResponseField>
+
+**Behavior:**
+- The Proc receives the command string as its argument
+- Return a modified string to change the command
+- Return `nil` to block the command entirely
+- Hook is associated with the current script
+- Overwrites any existing hook with the same name
+
+#### remove
+
+Remove a hook by name.
+
+```ruby
+UpstreamHook.remove(name) → Object
+```
+
+<ParamField path="name" type="String | Symbol" required>
+  Name of the hook to remove
+</ParamField>
+
+<ResponseField name="return" type="Object">
+  The removed hook Proc, or `nil` if not found
+</ResponseField>
+
+#### run
+
+Execute all registered hooks on a command string (called by framework).
+
+```ruby
+UpstreamHook.run(client_string) → String or nil
+```
+
+<ParamField path="client_string" type="String" required>
+  The command string to process through all hooks
+</ParamField>
+
+<ResponseField name="return" type="String | nil">
+  The modified command string, or `nil` if any hook blocked it
+</ResponseField>
+
+**Behavior:**
+- Runs hooks in order of registration
+- Each hook receives the output of the previous hook
+- If any hook returns `nil`, processing stops and `nil` is returned
+- If a hook raises an exception, it's automatically removed and an error is logged
+
+#### list
+
+Get names of all registered hooks.
+
+```ruby
+UpstreamHook.list → Array<String | Symbol>
+```
+
+<ResponseField name="return" type="Array">
+  Array of hook names
+</ResponseField>
+
+#### sources
+
+Display a formatted table of hooks and their source scripts.
+
+```ruby
+UpstreamHook.sources → nil
+```
+
+**Behavior:**
+- Displays a table with columns "Hook" and "Source"
+- Output is sent to the game client via `Lich::Messaging.mono`
+
+#### hook_sources
+
+Get the raw mapping of hook names to source scripts.
+
+```ruby
+UpstreamHook.hook_sources → Hash
+```
+
+<ResponseField name="return" type="Hash">
+  Hash mapping hook names to script names
+</ResponseField>
+
+---
+
+## DownstreamHook
+
+Intercepts and modifies game server data before it reaches the client.
+
+### Class Methods
+
+#### add
+
+Register a new downstream hook with a unique name.
+
+```ruby
+DownstreamHook.add(name, action) → true or false
+```
+
+<ParamField path="name" type="String | Symbol" required>
+  Unique identifier for this hook
+</ParamField>
+
+<ParamField path="action" type="Proc" required>
+  Proc that takes a string (server data) and returns a modified string or `nil` to block it
+</ParamField>
+
+<ResponseField name="return" type="Boolean">
+  Returns `false` if action is not a Proc, otherwise implicitly `true`
+</ResponseField>
+
+**Behavior:**
+- The Proc receives a duplicate of the server string
+- Return a modified string to change what the client sees
+- Return `nil` to block the data from reaching the client
+- Hook is associated with the current script
+- Overwrites any existing hook with the same name
+
+#### remove
+
+Remove a hook by name.
+
+```ruby
+DownstreamHook.remove(name) → Object
+```
+
+<ParamField path="name" type="String | Symbol" required>
+  Name of the hook to remove
+</ParamField>
+
+<ResponseField name="return" type="Object">
+  The removed hook Proc, or `nil` if not found
+</ResponseField>
+
+#### run
+
+Execute all registered hooks on server data (called by framework).
+
+```ruby
+DownstreamHook.run(server_string) → String or nil
+```
+
+<ParamField path="server_string" type="String" required>
+  The server data to process through all hooks
+</ParamField>
+
+<ResponseField name="return" type="String | nil">
+  The modified server string, or `nil` if any hook blocked it
+</ResponseField>
+
+**Behavior:**
+- Runs hooks in order of registration
+- Each hook receives the output of the previous hook (as a duplicate)
+- If any hook returns `nil` at any point, processing stops and `nil` is returned
+- If a hook raises an exception, it's automatically removed and an error is logged
+- Only processes string data (skips non-string server messages)
+
+#### list
+
+Get names of all registered hooks.
+
+```ruby
+DownstreamHook.list → Array<String | Symbol>
+```
+
+<ResponseField name="return" type="Array">
+  Array of hook names
+</ResponseField>
+
+#### sources
+
+Display a formatted table of hooks and their source scripts.
+
+```ruby
+DownstreamHook.sources → nil
+```
+
+**Behavior:**
+- Displays a table with columns "Hook" and "Source"
+- Output is sent to the game client via `Lich::Messaging.mono`
+
+#### hook_sources
+
+Get the raw mapping of hook names to source scripts.
+
+```ruby
+DownstreamHook.hook_sources → Hash
+```
+
+<ResponseField name="return" type="Hash">
+  Hash mapping hook names to script names
+</ResponseField>
+
+---
+
+## Examples
+
+### Upstream Hook: Command Logging
+
+```ruby
+UpstreamHook.add(:logger, proc { |command|
+  File.open('commands.log', 'a') { |f| f.puts "#{Time.now}: #{command}" }
+  command  # Pass through unchanged
+})
+```
+
+### Upstream Hook: Command Aliasing
+
+```ruby
+UpstreamHook.add(:aliases, proc { |command|
+  case command
+  when /^lk$/
+    'look'
+  when /^inv$/
+    'inventory'
+  else
+    command
+  end
+})
+```
+
+### Upstream Hook: Blocking Commands
+
+```ruby
+# Prevent accidentally attacking friendlies
+UpstreamHook.add(:friendly_fire, proc { |command|
+  if command =~ /^attack (Alice|Bob|Charlie)/i
+    echo "Blocked: Cannot attack friendly!"
+    nil  # Block the command
+  else
+    command
+  end
+})
+```
+
+### Downstream Hook: Highlighting
+
+```ruby
+DownstreamHook.add(:highlight, proc { |line|
+  # Highlight player names in yellow
+  line.gsub(/(Alice|Bob|Charlie)/, '<pushBold/>\1<popBold/>')
+})
+```
+
+### Downstream Hook: Filtering
+
+```ruby
+# Hide spam messages
+DownstreamHook.add(:spam_filter, proc { |line|
+  if line =~ /^\[Advertisement\]/
+    nil  # Block this line
+  else
+    line
+  end
+})
+```
+
+### Downstream Hook: Trigger Actions
+
+```ruby
+DownstreamHook.add(:auto_heal, proc { |line|
+  if line =~ /Your wounds are severe/
+    fput 'cast 1101'  # Auto-cast healing
+  end
+  line  # Pass through unchanged
+})
+```
+
+### Managing Hooks
+
+```ruby
+# List all upstream hooks
+puts UpstreamHook.list.inspect
+# => [:logger, :aliases, :friendly_fire]
+
+# Display hook sources
+UpstreamHook.sources
+# ┌──────────────┬────────────┐
+# │ Hook         │ Source     │
+# ├──────────────┼────────────┤
+# │ logger       │ mylogger   │
+# │ aliases      │ myaliases  │
+# └──────────────┴────────────┘
+
+# Remove a hook
+UpstreamHook.remove(:aliases)
+
+# Check what remains
+puts UpstreamHook.list.inspect
+# => [:logger, :friendly_fire]
+```
+
+### Chaining Multiple Hooks
+
+```ruby
+# First hook: expand aliases
+UpstreamHook.add(:aliases, proc { |cmd|
+  cmd.sub(/^lk$/, 'look')
+})
+
+# Second hook: add timestamp prefix
+UpstreamHook.add(:timestamp, proc { |cmd|
+  "[#{Time.now.strftime('%H:%M')}] #{cmd}"
+})
+
+# Input: "lk"
+# After :aliases: "look"
+# After :timestamp: "[14:30] look"
+# Final output: "[14:30] look"
+```
+
+## Hook Lifecycle
+
+### Registration
+
+When you call `add`, the hook is:
+1. Validated (must be a Proc)
+2. Associated with the current script name
+3. Stored with the given name (overwrites if exists)
+
+### Execution
+
+When data flows through:
+1. Framework calls `.run()` with the data
+2. Each hook processes the data in registration order
+3. Output of one hook becomes input to the next
+4. If any hook returns `nil`, the chain stops
+
+### Error Handling
+
+If a hook raises an exception:
+1. The hook is automatically removed
+2. An error message is logged with the exception and first backtrace line
+3. Processing continues without that hook
+
+### Cleanup
+
+Hooks should be removed when your script exits:
+
+```ruby
+before_dying {
+  UpstreamHook.remove(:my_hook)
+  DownstreamHook.remove(:my_other_hook)
+}
+```
+
+## Best Practices
+
+### Use Descriptive Names
+
+```ruby
+# Good
+UpstreamHook.add(:highlight_player_names, proc { ... })
+
+# Bad
+UpstreamHook.add(:hook1, proc { ... })
+```
+
+### Always Return or Explicitly Block
+
+```ruby
+# Good: explicit return
+UpstreamHook.add(:filter, proc { |cmd|
+  cmd =~ /bad/ ? nil : cmd
+})
+
+# Bad: might return nil accidentally
+UpstreamHook.add(:filter, proc { |cmd|
+  if cmd =~ /bad/
+    echo "Blocked!"
+    # Forgot to return cmd!
+  end
+})
+```
+
+### Clean Up on Exit
+
+```ruby
+UpstreamHook.add(:my_hook, proc { |cmd| cmd })
+
+before_dying {
+  UpstreamHook.remove(:my_hook)
+}
+```
+
+### Don't Modify the Original (Downstream)
+
+DownstreamHook automatically passes a duplicate to your Proc, but avoid relying on mutation:
+
+```ruby
+# Good: return modified string
+DownstreamHook.add(:caps, proc { |line| line.upcase })
+
+# Bad: mutate and return (works but unclear)
+DownstreamHook.add(:caps, proc { |line| line.upcase! })
+```
+
+## Differences Between Upstream and Downstream
+
+| Aspect | UpstreamHook | DownstreamHook |
+|--------|--------------|----------------|
+| **Data source** | Client commands | Game server output |
+| **Data type** | Always strings | Usually strings (skips non-strings) |
+| **Duplication** | Receives original | Receives `.dup` |
+| **nil behavior** | Stops chain immediately | Checks for nil before each hook |
+| **Use cases** | Command aliasing, blocking, logging | Filtering, highlighting, triggers |

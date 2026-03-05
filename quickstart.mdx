@@ -1,80 +1,385 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get up and running with Lich 5 in minutes"
+icon: "rocket"
 ---
 
-## Get started in three steps
+This guide will walk you through writing and running your first Lich script.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Before you begin, make sure you have:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+- Lich 5 installed (see [Installation](/installation))
+- A connection to DragonRealms or Gemstone IV
+- Basic familiarity with Ruby syntax
+
+## Your First Script
+
+<Steps>
+  <Step title="Create a script file">
+    Create a new file called `hello.lic` in your Lich scripts directory:
+
+    ```ruby hello.lic
+    # hello.lic - A simple greeting script
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    echo "Hello from Lich!"
+    echo "Your character: #{Char.name}"
+    echo "Current room: #{Room.current.title.first}"
+    ```
 
-### Step 2: Deploy your changes
+    The `.lic` extension tells Lich this is a script file.
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+  <Step title="Run the script">
+    From within your game client, type:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```
+    ;hello
+    ```
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    You should see output like:
 
-### Step 3: Go live
+    ```
+    Hello from Lich!
+    Your character: YourName
+    Current room: [Town Square]
+    ```
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Stop the script">
+    To stop a running script, use:
 
-## Next steps
+    ```
+    ;kill hello
+    ```
+  </Step>
+</Steps>
 
-Now that you have your docs running, explore these key features:
+## Basic Script Structure
+
+A Lich script is a Ruby file with access to special methods and objects:
+
+```ruby example.lic
+# Output to the user (appears in script window)
+echo "Starting script..."
+
+# Send commands to the game
+put "look"
+
+# Wait for specific text from the game
+waitfor "Obvious exits:"
+
+# Get the next line from the game
+line = get
+
+# Output back to the main game window
+respond "Script complete!"
+```
+
+## Core Methods
+
+### Output Methods
 
 <CardGroup cols={2}>
+  <Card title="echo" icon="message">
+    Display text in the script window only
+    ```ruby
+    echo "Debug info"
+    ```
+  </Card>
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+  <Card title="respond" icon="comments">
+    Display text in the main game window
+    ```ruby
+    respond "Important message"
+    ```
+  </Card>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+  <Card title="put" icon="paper-plane">
+    Send a command to the game
+    ```ruby
+    put "get sword"
+    ```
+  </Card>
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="fput" icon="forward">
+    Send command and wait for prompt/roundtime
+    ```ruby
+    fput "cast at orc"
+    ```
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+### Waiting Methods
+
+```ruby
+# Wait for specific text
+waitfor "arrives."
+
+# Wait with a timeout
+matchtimeout 5, "arrives.", "leaves."
+
+# Wait for roundtime to expire
+waitrt?
+
+# Wait for a condition
+wait_until { Char.mana > 50 }
+```
+
+## Accessing Game State
+
+Lich provides real-time access to game state through several objects:
+
+### Character Information
+
+```ruby
+Char.name        # Character name
+Char.level       # Character level
+Char.health      # Current health
+Char.mana        # Current mana
+Char.stamina     # Current stamina
+```
+
+### Room Information
+
+```ruby
+Room.current.title.first    # Room title
+Room.current.description    # Room description
+Room.current.exits          # Array of exits
+```
+
+### Game Objects
+
+```ruby
+# Find all NPCs in the room
+GameObj.npcs.each do |npc|
+  echo npc.name
+end
+
+# Check what's in your right hand
+GameObj.right_hand.name
+
+# Find items in the room
+GameObj.loot.find { |obj| obj.name =~ /sword/ }
+```
+
+### XML Data
+
+```ruby
+XMLData.room_id              # Current room ID
+XMLData.room_count           # Rooms visited this session
+XMLData.roundtime_end        # When roundtime expires
+XMLData.active_spells        # Hash of active spells
+```
+
+## Script Management
+
+### Starting Scripts
+
+```ruby
+# Start another script
+start_script "myother"
+
+# Start with arguments
+start_script "hunter", ["dirge", "careful"]
+
+# Force start (even if already running)
+force_start_script "watcher"
+```
+
+### Checking Scripts
+
+```ruby
+# Check if a script is running
+if running? "healer"
+  echo "Healer is already active"
+end
+
+# List all running scripts
+Script.list.each do |script|
+  echo script.name
+end
+```
+
+### Script Cleanup
+
+```ruby
+# Run code when script exits
+before_dying {
+  echo "Cleaning up..."
+  fput "close my container"
+}
+
+# Exit the script
+exit
+```
+
+## Variables
+
+### Local Variables
+
+```ruby
+target = "orc"
+count = 0
+
+loop do
+  fput "attack #{target}"
+  count += 1
+  break if count > 10
+end
+```
+
+### Persistent Variables (UserVars)
+
+```ruby
+# Save data between script runs
+UserVars.last_hunt ||= Time.now
+UserVars.kill_count ||= 0
+
+UserVars.kill_count += 1
+echo "Total kills: #{UserVars.kill_count}"
+```
+
+### Session Variables (Vars)
+
+```ruby
+# Share data between scripts
+Vars.hunting_area = "Abandoned Mine"
+Vars.group_leader = true
+```
+
+## Common Patterns
+
+### Looping Until Condition
+
+```ruby
+loop do
+  break if Char.mana >= 50
+  
+  fput "stance defensive"
+  pause 10
+  fput "stance offensive"
+end
+```
+
+### Waiting for Game Events
+
+```ruby
+# Wait for something to arrive
+wait_until { GameObj.npcs.any? { |npc| npc.name =~ /merchant/ } }
+
+# Wait for a buff to expire
+wait_until { !Spell[101].active? }
+```
+
+### Error Handling
+
+```ruby
+begin
+  fput "cast at troll"
+  waitfor "Your spell hits the troll."
+rescue
+  echo "Something went wrong: #{$!}"
+  exit
+end
+```
+
+## Example: Simple Healer
+
+Here's a complete working script that monitors health and heals when needed:
+
+```ruby healer.lic
+# healer.lic - Simple health monitor
+
+min_health = 75
+
+loop do
+  if Char.health < min_health
+    echo "Health low (#{Char.health}), healing..."
+    
+    fput "stance defensive"
+    waitrt?
+    
+    fput "prep 1101"
+    wait 3
+    fput "cast"
+    
+    waitfor "A luminescent web briefly forms"
+    
+    # Wait until healed
+    wait_until { Char.health >= min_health }
+    echo "Healed to #{Char.health}"
+  end
+  
+  pause 5
+end
+```
+
+Run it with: `;healer`
+
+## Script Arguments
+
+Scripts can accept arguments from the command line:
+
+```ruby loot.lic
+# loot.lic - Pick up items matching a pattern
+
+# Get argument from ;loot <item>
+item_pattern = script.vars[1]
+
+if item_pattern.nil?
+  echo "Usage: ;loot <item pattern>"
+  exit
+end
+
+# Find and get matching items
+GameObj.loot.each do |item|
+  if item.name =~ /#{item_pattern}/i
+    fput "get #{item.noun}"
+    waitrt?
+  end
+end
+
+echo "Done looting!"
+```
+
+Usage: `;loot sword` or `;loot coin`
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Core Concepts" icon="book" href="/concepts/architecture">
+    Learn about Lich's architecture and how it works
+  </Card>
+
+  <Card title="Script Development" icon="code" href="/scripts/writing-scripts">
+    Deep dive into writing more complex scripts
+  </Card>
+
+  <Card title="Global Methods" icon="function" href="/scripts/global-methods">
+    Explore all available scripting methods
+  </Card>
+
+  <Card title="API Reference" icon="book-open" href="/api/script">
+    Complete API documentation
+  </Card>
+</CardGroup>
+
+## Tips
+
+<Tip>
+Use `echo` for debug output and `respond` for important messages that should appear in the game window.
+</Tip>
+
+<Tip>
+Always use `fput` instead of `put` when you need to wait for the command to complete before continuing.
+</Tip>
+
+<Warning>
+Be careful with infinite loops - always include a way to exit your script!
+</Warning>
+
+<Info>
+Scripts are automatically reloaded when you save changes, making development fast and iterative.
+</Info>

@@ -1,0 +1,273 @@
+---
+title: 'SpellRanks'
+description: 'Track and manage character spell rank data in Gemstone IV'
+icon: 'sparkles'
+---
+
+The `SpellRanks` class provides access to a character's spell circle ranks and training data. It automatically loads and saves rank information from persistent storage.
+
+## Overview
+
+`SpellRanks` stores training ranks for all spell circles and related skills:
+
+- Minor Spiritual, Major Spiritual, Cleric
+- Minor Elemental, Major Elemental
+- Minor Mental, Ranger, Sorcerer, Wizard
+- Bard, Empath, Paladin, Monk
+- Arcane Symbols, Magic Item Use
+
+## Class Methods
+
+### SpellRanks.load
+
+Loads spell rank data from persistent storage.
+
+```ruby
+SpellRanks.load
+```
+
+<Info>
+  This method is automatically called when accessing spell rank data, so manual invocation is typically unnecessary.
+</Info>
+
+<ResponseField name="return" type="void">
+  Loads rank data from `spell-ranks.dat` in the game data directory.
+</ResponseField>
+
+---
+
+### SpellRanks.save
+
+Saves current spell rank data to persistent storage.
+
+```ruby
+SpellRanks.save
+```
+
+<ResponseField name="return" type="void">
+  Writes rank data to `spell-ranks.dat` in the game data directory.
+</ResponseField>
+
+---
+
+### SpellRanks.timestamp
+
+Retrieve the last update timestamp for spell rank data.
+
+```ruby
+timestamp = SpellRanks.timestamp
+```
+
+<ResponseField name="return" type="Integer">
+  Unix timestamp of when the spell rank data was last updated.
+</ResponseField>
+
+---
+
+### SpellRanks.timestamp=
+
+Set the timestamp for spell rank data.
+
+```ruby
+SpellRanks.timestamp = Time.now.to_i
+```
+
+<ParamField path="value" type="Integer" required>
+  Unix timestamp value to set.
+</ParamField>
+
+---
+
+### SpellRanks.[]
+
+Retrieve spell rank data for a specific character by name.
+
+```ruby
+character_ranks = SpellRanks["CharacterName"]
+```
+
+<ParamField path="name" type="String" required>
+  Character name to look up.
+</ParamField>
+
+<ResponseField name="return" type="SpellRanks">
+  SpellRanks instance for the specified character, or `nil` if not found.
+</ResponseField>
+
+---
+
+### SpellRanks.list
+
+Retrieve all stored spell rank data.
+
+```ruby
+all_ranks = SpellRanks.list
+```
+
+<ResponseField name="return" type="Array<SpellRanks>">
+  Array of all SpellRanks instances.
+</ResponseField>
+
+---
+
+## Instance Methods
+
+### new
+
+Create a new SpellRanks instance for a character.
+
+```ruby
+ranks = SpellRanks.new("CharacterName")
+```
+
+<ParamField path="name" type="String" required>
+  Character name for the spell rank data.
+</ParamField>
+
+<Note>
+  All spell circle ranks are initialized to 0.
+</Note>
+
+---
+
+### name
+
+Get the character name for this spell rank data.
+
+```ruby
+character_name = ranks.name
+```
+
+<ResponseField name="return" type="String">
+  Character name.
+</ResponseField>
+
+---
+
+## Instance Attributes
+
+Each `SpellRanks` instance has accessor attributes for all spell circles and related skills:
+
+<ResponseField name="minorspiritual" type="Integer">
+  Minor Spiritual circle ranks.
+</ResponseField>
+
+<ResponseField name="majorspiritual" type="Integer">
+  Major Spiritual circle ranks.
+</ResponseField>
+
+<ResponseField name="cleric" type="Integer">
+  Cleric Base circle ranks.
+</ResponseField>
+
+<ResponseField name="minorelemental" type="Integer">
+  Minor Elemental circle ranks.
+</ResponseField>
+
+<ResponseField name="majorelemental" type="Integer">
+  Major Elemental circle ranks.
+</ResponseField>
+
+<ResponseField name="minormental" type="Integer">
+  Minor Mental circle ranks.
+</ResponseField>
+
+<ResponseField name="ranger" type="Integer">
+  Ranger Base circle ranks.
+</ResponseField>
+
+<ResponseField name="sorcerer" type="Integer">
+  Sorcerer Base circle ranks.
+</ResponseField>
+
+<ResponseField name="wizard" type="Integer">
+  Wizard Base circle ranks.
+</ResponseField>
+
+<ResponseField name="bard" type="Integer">
+  Bard Base circle ranks.
+</ResponseField>
+
+<ResponseField name="empath" type="Integer">
+  Empath Base circle ranks.
+</ResponseField>
+
+<ResponseField name="paladin" type="Integer">
+  Paladin Base circle ranks.
+</ResponseField>
+
+<ResponseField name="monk" type="Integer">
+  Monk Base circle ranks.
+</ResponseField>
+
+<ResponseField name="arcanesymbols" type="Integer">
+  Arcane Symbols skill ranks.
+</ResponseField>
+
+<ResponseField name="magicitemuse" type="Integer">
+  Magic Item Use skill ranks.
+</ResponseField>
+
+## Usage Examples
+
+### Access character spell ranks
+
+```ruby
+# Get spell ranks for current character
+my_ranks = SpellRanks[XMLData.name]
+
+if my_ranks
+  echo "Minor Spiritual: #{my_ranks.minorspiritual}"
+  echo "Major Elemental: #{my_ranks.majorelemental}"
+  echo "Arcane Symbols: #{my_ranks.arcanesymbols}"
+else
+  echo "No spell rank data found"
+end
+```
+
+### Update and save spell ranks
+
+```ruby
+# Create or update spell ranks
+ranks = SpellRanks[XMLData.name] || SpellRanks.new(XMLData.name)
+
+ranks.minorspiritual = 25
+ranks.majorspiritual = 18
+ranks.magicitemuse = 40
+
+# Save to disk
+SpellRanks.save
+```
+
+### List all characters with spell ranks
+
+```ruby
+SpellRanks.list.each do |ranks|
+  echo "#{ranks.name}: MS #{ranks.minorspiritual}, ME #{ranks.minorelemental}"
+end
+```
+
+### Check timestamp
+
+```ruby
+last_update = SpellRanks.timestamp
+
+if last_update > 0
+  time_ago = ((Time.now.to_i - last_update) / 3600.0).round(1)
+  echo "Spell ranks updated #{time_ago} hours ago"
+else
+  echo "No spell rank data available"
+end
+```
+
+## File Storage
+
+<Info>
+  Spell rank data is stored in `spell-ranks.dat` within the game-specific data directory using Ruby's Marshal serialization.
+</Info>
+
+## Notes
+
+- Data is automatically loaded when first accessed
+- The `minormental` and `monk` circles were added in later updates; old data files will have these initialized to 0
+- All rank values are integers representing training ranks

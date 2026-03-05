@@ -1,0 +1,310 @@
+---
+title: Installation
+description: Install Lich 5 on Windows, macOS, or Linux
+---
+
+## Requirements
+
+### Ruby Version
+
+Lich 5 requires Ruby to run. The version requirements are:
+
+- **Minimum:** Ruby 2.6 or higher
+- **Recommended:** Ruby 3.2 or higher
+
+<Warning>
+Lich will check your Ruby version on startup and prevent updates if the minimum version is not met.
+</Warning>
+
+### System Dependencies
+
+Depending on your platform and usage, you may need:
+
+- **GTK3** — For the graphical login interface (optional on some platforms)
+- **SQLite3** — For database functionality
+- **OpenSSL** — For secure connections
+
+## Installation by Platform
+
+<Steps>
+
+### Install Ruby
+
+First, ensure you have Ruby installed:
+
+<Tabs>
+  <Tab title="Windows">
+    Download and install Ruby from [RubyInstaller](https://rubyinstaller.org/):
+    
+    1. Download the **Ruby+Devkit 3.2.x (x64)** installer
+    2. Run the installer and follow the prompts
+    3. Select "Add Ruby executables to your PATH"
+    4. After installation, run `ridk install` in the command prompt to install the development toolchain
+    
+    Verify installation:
+    ```bash
+    ruby --version
+    ```
+  </Tab>
+  
+  <Tab title="macOS">
+    Install Ruby using [rbenv](https://github.com/rbenv/rbenv) or [Homebrew](https://brew.sh/):
+    
+    **Using Homebrew:**
+    ```bash
+    brew install ruby@3.2
+    ```
+    
+    **Using rbenv:**
+    ```bash
+    brew install rbenv
+    rbenv install 3.2.0
+    rbenv global 3.2.0
+    ```
+    
+    Verify installation:
+    ```bash
+    ruby --version
+    ```
+  </Tab>
+  
+  <Tab title="Linux">
+    Install Ruby using your distribution's package manager:
+    
+    **Ubuntu/Debian:**
+    ```bash
+    sudo apt update
+    sudo apt install ruby-full build-essential
+    ```
+    
+    **Fedora:**
+    ```bash
+    sudo dnf install ruby ruby-devel
+    ```
+    
+    **Arch:**
+    ```bash
+    sudo pacman -S ruby
+    ```
+    
+    Verify installation:
+    ```bash
+    ruby --version
+    ```
+  </Tab>
+</Tabs>
+
+### Install Dependencies
+
+Lich will automatically install required gems on first run, but you can pre-install them:
+
+```bash
+gem install gtk3 sqlite3 sequel
+```
+
+<Note>
+The full list of dependencies is managed in Lich's `Gemfile`. Core dependencies include:
+
+- `gtk3` — GTK3 bindings for GUI
+- `sqlite3` — Database support
+- `sequel` — Database ORM
+- `terminal-table` — CLI table formatting
+- `json`, `yaml`, `rexml` — Data formats
+- `redis` — Optional caching layer
+- `kramdown` — Markdown processing
+</Note>
+
+### Download Lich 5
+
+Clone the Lich 5 repository:
+
+```bash
+git clone https://github.com/elanthia-online/lich-5.git
+cd lich-5
+```
+
+Or download the latest release from the [releases page](https://github.com/elanthia-online/lich-5/releases).
+
+### Install Gems
+
+Install all required dependencies:
+
+```bash
+bundle install
+```
+
+<Info>
+If you don't have Bundler installed:
+```bash
+gem install bundler
+```
+</Info>
+
+### Run Lich for the First Time
+
+Start Lich:
+
+```bash
+ruby lich.rbw
+```
+
+On first run, Lich will:
+- Create necessary directories for scripts, data, and logs
+- Launch the GTK3 login interface (if available)
+- Prompt you to configure your game account
+
+</Steps>
+
+## Configuration
+
+### Directory Structure
+
+Lich creates several directories for its operation:
+
+```
+~/.lich/              # Main Lich directory
+├── scripts/          # Your scripts
+│   └── custom/       # Custom user scripts
+├── data/             # Character data and settings
+├── logs/             # Game logs
+├── maps/             # Map databases
+├── temp/             # Temporary files
+└── backup/           # Backups
+```
+
+<Tip>
+You can customize these directories using command-line arguments:
+
+```bash
+ruby lich.rbw --home=/custom/path --scripts=/path/to/scripts
+```
+</Tip>
+
+### Command-Line Options
+
+Lich supports various command-line options:
+
+```bash
+--home=PATH           # Set Lich home directory
+--scripts=PATH        # Set scripts directory
+--data=PATH           # Set data directory
+--logs=PATH           # Set logs directory
+--maps=PATH           # Set maps directory
+--backup=PATH         # Set backup directory
+--temp=PATH           # Set temp directory
+--gs                  # Launch for Gemstone IV
+--dr                  # Launch for DragonRealms
+--login=CHAR          # Auto-login with character name
+```
+
+## Adding Game Accounts
+
+### Using the GUI
+
+When you first run Lich, the GTK3 login interface will appear:
+
+1. Click **Add Account**
+2. Enter your game account credentials
+3. Select your game (DragonRealms or Gemstone IV)
+4. Choose your character
+5. Configure your front-end (StormFront, Wizard, etc.)
+
+### Using the Command Line
+
+Add an account from the command line:
+
+```bash
+ruby lich.rbw --add-account
+```
+
+Follow the prompts to enter your credentials.
+
+<Warning>
+Lich stores encrypted passwords using account-specific keys. Never share your Lich configuration files as they may contain sensitive information.
+</Warning>
+
+## Front-End Configuration
+
+Lich works with various game front-ends:
+
+- **Wizard FE** — Full XML support, recommended for Windows
+- **StormFront** — Simutronics official front-end
+- **Wrayth** — Modern web-based front-end
+- **Avalon** — macOS native front-end
+- **Profanity** — Terminal-based front-end (requires `curses` gem)
+
+<Info>
+The front-end you choose determines which features are available. XML-capable front-ends like Wizard provide the richest experience.
+</Info>
+
+## Verifying Installation
+
+To verify Lich is working correctly:
+
+1. Launch Lich and connect to the game
+2. Once in-game, type: `;version`
+3. You should see output showing Lich version 5.14.2
+4. Try running a simple script: `;go2 help`
+
+<Tip>
+The `;` prefix is used to send commands to Lich rather than the game. You can customize this prefix in Lich settings.
+</Tip>
+
+## Updating Lich
+
+Lich includes an automatic update system:
+
+```ruby
+;update
+```
+
+This command will:
+- Check for new versions
+- Download and install updates
+- Preserve your custom scripts and settings
+
+<Note>
+Lich keeps backups of script and data files before updating in case of errors.
+</Note>
+
+## Troubleshooting
+
+### Gem Installation Fails
+
+If automatic gem installation fails, Lich will attempt to use system gem installation:
+
+```bash
+sudo gem install <gem_name>
+```
+
+### GTK3 Not Available
+
+If GTK3 is not available, Lich falls back to command-line mode. Install GTK3 for your platform:
+
+**Ubuntu/Debian:**
+```bash
+sudo apt install libgtk-3-dev
+```
+
+**macOS:**
+```bash
+brew install gtk+3
+```
+
+### Ruby Version Too Old
+
+If you see a Ruby version error, upgrade Ruby:
+
+```bash
+# Using rbenv
+rbenv install 3.2.0
+rbenv global 3.2.0
+
+# Or download from ruby-lang.org
+```
+
+## Next Steps
+
+<Card title="Quickstart Guide" icon="rocket" href="/quickstart">
+  Learn how to write and run your first Lich script
+</Card>
